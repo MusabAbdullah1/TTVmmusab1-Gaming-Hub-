@@ -1,0 +1,258 @@
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum MembershipRole {
+  OWNER
+  ADMIN
+  MODERATOR
+  MEMBER
+}
+
+enum RoomStatus {
+  LOBBY
+  PLAYING
+  FINISHED
+  CLOSED
+}
+
+enum GamePhase {
+  LOBBY
+  DRAWING
+  ROUND_RESULT
+  FINISHED
+}
+
+enum PointReason {
+  GAME_WIN
+  GAME_GUESS
+  GAME_DRAWER_BONUS
+  DAILY_BONUS
+  REWARD_REDEMPTION
+  ADMIN_ADJUSTMENT
+}
+
+enum ChatSource {
+  WEBSITE
+  TWITCH
+  SYSTEM
+}
+
+model User {
+  id            String   @id @default(cuid())
+  displayName   String
+  email         String?  @unique
+  avatarUrl     String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  twitchAccount TwitchAccount?
+  memberships   TenantMember[]
+  guestSessions GuestSession[]
+  pointAccounts PointAccount[]
+}
+
+model GuestSession {
+  id          String   @id @default(cuid())
+  tokenHash   String   @unique
+  displayName String
+  userId      String?
+  user        User?    @relation(fields: [userId], references: [id])
+  expiresAt   DateTime
+  createdAt   DateTime @default(now())
+}
+
+model TwitchAccount {
+  id              String   @id @default(cuid())
+  userId          String   @unique
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  twitchUserId    String   @unique
+  twitchLogin     String
+  accessTokenEnc  String?
+  refreshTokenEnc String?
+  scopes          String[]
+  linkedAt        DateTime @default(now())
+}
+
+model Tenant {
+  id            String   @id @default(cuid())
+  slug          String   @unique
+  name          String
+  branding      Json?
+  settings      Json?
+  createdAt     DateTime @default(now())
+
+  members       TenantMember[]
+  rooms         GameRoom[]
+  rewards       Reward[]
+  pointAccounts PointAccount[]
+}
+
+model TenantMember {
+  id        String         @id @default(cuid())
+  tenantId  String
+  userId    String
+  role      MembershipRole @default(MEMBER)
+  tenant    Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime       @default(now())
+
+  @@unique([tenantId, userId])
+  @@index([userId])
+}
+
+model Game {
+  id      String   @id @default(cuid())
+  key     String   @unique
+  name    String
+  enabled Boolean  @default(true)
+  config  Json?
+
+  rooms   GameRoom[]
+}
+
+model GameRoom {
+  id          String     @id @default(cuid())
+  code        String     @unique
+  tenantId    String
+  gameId      String
+  hostUserId  String?
+  status      RoomStatus @default(LOBBY)
+  maxPlayers  Int        @default(12)
+  settings    Json?
+  createdAt   DateTime   @default(now())
+  closedAt    DateTime?
+
+  tenant      Tenant     @relation(fields: [tenantId], references: [id])
+  game        Game       @relation(fields: [gameId], references: [id])
+  players     RoomPlayer[]
+  rounds      GameRound[]
+  messages    ChatMessage[]
+
+  @@index([tenantId, status])
+}
+
+model RoomPlayer {
+  id          String   @id @default(cuid())
+  roomId      String
+  userId      String?
+  guestId     String?
+  displayName String
+  isConnected Boolean  @default(true)
+  joinedAt    DateTime @default(now())
+
+  room        GameRoom @relation(fields: [roomId], references: [id], onDelete: Cascade)
+
+  @@index([roomId, isConnected])
+}
+
+model GameRound {
+  id             String    @id @default(cuid())
+  roomId         String
+  roundNumber    Int
+  phase          GamePhase @default(LOBBY)
+  drawerPlayerId String?
+  answerHash     String?
+  answerEnc      String?
+  startedAt      DateTime?
+  endsAt         DateTime?
+  endedAt        DateTime?
+
+  room           GameRoom  @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  guesses        Guess[]
+
+  @@unique([roomId, roundNumber])
+}
+
+model Guess {
+  id         String   @id @default(cuid())
+  roundId    String
+  playerId   String
+  normalized String
+  isCorrect  Boolean  @default(false)
+  createdAt  DateTime @default(now())
+
+  round      GameRound @relation(fields: [roundId], references: [id], onDelete: Cascade)
+
+  @@index([roundId, playerId])
+}
+
+model ChatMessage {
+  id          String     @id @default(cuid())
+  roomId      String
+  senderId    String?
+  source      ChatSource @default(WEBSITE)
+  displayName String
+  text        String
+  createdAt   DateTime   @default(now())
+
+  room        GameRoom   @relation(fields: [roomId], references: [id], onDelete: Cascade)
+
+  @@index([roomId, createdAt])
+}
+
+model PointAccount {
+  id       String   @id @default(cuid())
+  tenantId String
+  userId   String
+  balance  Int      @default(0)
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  entries  PointTransaction[]
+
+  @@unique([tenantId, userId])
+}
+
+model PointTransaction {
+  id             String      @id @default(cuid())
+  accountId      String
+  amount         Int
+  reason         PointReason
+  idempotencyKey String      @unique
+  metadata       Json?
+  createdAt      DateTime    @default(now())
+
+  account        PointAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@index([accountId, createdAt])
+}
+
+model Reward {
+  id          String   @id @default(cuid())
+  tenantId    String
+  name        String
+  description String?
+  cost        Int
+  enabled     Boolean  @default(true)
+
+  tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  redemptions RewardRedemption[]
+}
+
+model RewardRedemption {
+  id        String   @id @default(cuid())
+  rewardId  String
+  userId    String
+  status    String   @default("PENDING")
+  createdAt DateTime @default(now())
+
+  reward    Reward   @relation(fields: [rewardId], references: [id])
+
+  @@index([userId, createdAt])
+}
+
+model TwitchEvent {
+  id         String   @id @default(cuid())
+  eventId    String   @unique
+  tenantId   String?
+  eventType  String
+  payload    Json
+  receivedAt DateTime @default(now())
+}

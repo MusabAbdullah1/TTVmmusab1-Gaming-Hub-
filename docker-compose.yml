@@ -1,0 +1,31 @@
+services:
+  postgres:
+    image: postgres:16
+    container_name: hub-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: hub
+      POSTGRES_PASSWORD: hub_dev_password
+      POSTGRES_DB: gaming_hub
+    ports:
+      - "5432:5432"
+    volumes:
+      - hub_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U hub -d gaming_hub"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: hub-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - hub_redisdata:/data
+
+volumes:
+  hub_pgdata:
+  hub_redisdata:

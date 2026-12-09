@@ -1,0 +1,17 @@
+
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Start Gaming Hub",
+      "type": "shell",
+      "command": "pnpm dev",
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "isBackground": true,
+      "problemMatcher": []
+    }
+  ]
+}
+
