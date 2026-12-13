@@ -19,6 +19,7 @@ import { GameModuleContextFactory } from "../game-module-context.factory";
 import { OutboxService } from "../outbox.service";
 import { EventProcessingService } from "../event-processing.service";
 import { CompleteMatchService } from "../complete-match.service";
+import { RoundResultService } from "../round-result.service";
 import { CancelMatchService } from "../cancel-match.service";
 
 import {
@@ -49,14 +50,6 @@ interface TimerExpiredPayload {
   readonly participantId: string | null;
   readonly type: string;
   readonly expiredAt: string;
-}
-
-interface NormalizedRoundResult {
-  readonly participantId: string;
-  readonly scoreDelta: number;
-  readonly placement: number | null;
-  readonly isWinner: boolean;
-  readonly metadata?: Prisma.InputJsonValue;
 }
 
 const HANDLER_KEY = "engine.timer-expired.v1";
@@ -96,38 +89,6 @@ function normalizeJson(
   } catch {
     throw new BadRequestException(
       `${description} must contain valid JSON data.`,
-    );
-  }
-}
-
-function normalizeMetadata(
-  value: unknown,
-  description: string,
-): Prisma.InputJsonValue | undefined {
-  if (value === undefined) {
-    return undefined;
-  }
-
-  if (!isJsonObject(value)) {
-    throw new BadRequestException(
-      `${description} must be a JSON object.`,
-    );
-  }
-
-  return normalizeJson(value, description);
-}
-
-function validateInt32(
-  value: number,
-  description: string,
-): void {
-  if (
-    !Number.isInteger(value) ||
-    value < -2_147_483_648 ||
-    value > 2_147_483_647
-  ) {
-    throw new BadRequestException(
-      `${description} must be a valid 32-bit integer.`,
     );
   }
 }
@@ -203,101 +164,6 @@ function parsePayload(
   };
 }
 
-function validateRoundResults(
-  proposal: {
-    readonly roundId: string;
-    readonly results: readonly {
-      readonly participantId: string;
-      readonly scoreDelta: number;
-      readonly placement: number | null;
-      readonly metadata?: Record<string, unknown>;
-    }[];
-    readonly metadata?: Record<string, unknown>;
-  },
-  participantIds: ReadonlySet<string>,
-): NormalizedRoundResult[] {
-  if (
-    !proposal ||
-    typeof proposal.roundId !== "string" ||
-    !proposal.roundId.trim() ||
-    !Array.isArray(proposal.results) ||
-    proposal.results.length === 0
-  ) {
-    throw new BadRequestException(
-      "Invalid round result proposal.",
-    );
-  }
-
-  const received = new Set<string>();
-
-  const prepared = proposal.results.map((result) => {
-    if (
-      !result ||
-      typeof result.participantId !== "string" ||
-      !result.participantId.trim() ||
-      !participantIds.has(result.participantId) ||
-      received.has(result.participantId)
-    ) {
-      throw new BadRequestException(
-        "Round results contain an unknown or duplicated participant.",
-      );
-    }
-
-    received.add(result.participantId);
-
-    validateInt32(
-      result.scoreDelta,
-      "Round score delta",
-    );
-
-    if (result.placement !== null) {
-      if (
-        !Number.isSafeInteger(result.placement) ||
-        result.placement < 1 ||
-        result.placement > 2_147_483_647
-      ) {
-        throw new BadRequestException(
-          "Round placement must be null or a positive 32-bit integer.",
-        );
-      }
-    }
-
-    return {
-      participantId: result.participantId,
-      scoreDelta: result.scoreDelta,
-      placement: result.placement,
-      metadata: normalizeMetadata(
-        result.metadata,
-        "Round participant metadata",
-      ),
-    };
-  });
-
-  const placements = Array.from(
-    new Set(
-      prepared
-        .map((result) => result.placement)
-        .filter((value): value is number => value !== null),
-    ),
-  ).sort((a, b) => a - b);
-
-  for (let index = 0; index < placements.length; index += 1) {
-    if (placements[index] !== index + 1) {
-      throw new BadRequestException(
-        "Round placements must use dense ranking starting at 1.",
-      );
-    }
-  }
-
-  const firstPlacement = placements[0] ?? null;
-
-  return prepared.map((result) => ({
-    ...result,
-    isWinner:
-      firstPlacement !== null &&
-      result.placement === firstPlacement,
-  }));
-}
 
 @Injectable()
 export class TimerExpiredEventHandler
@@ -316,6 +182,7 @@ export class TimerExpiredEventHandler
     private readonly eventProcessingService: EventProcessingService,
     private readonly completeMatchService: CompleteMatchService,
     private readonly cancelMatchService: CancelMatchService,
+    private readonly roundResultService: RoundResultService,
   ) {}
 
   async handle(
@@ -741,119 +608,16 @@ export class TimerExpiredEventHandler
         );
       }
 
-      const participantIds = new Set(
-        match.participants.map(
-          (participant) => participant.id,
-        ),
-      );
-
-      const results = validateRoundResults(
+      const completion = await this.roundResultService.completeInTransaction(
+        tx,
+        matchId,
+        round,
+        match.participants,
         proposal,
-        participantIds,
+        now,
       );
 
-      const roundMetadata = normalizeMetadata(
-        proposal.metadata,
-        "Round metadata",
-      );
-
-      for (const result of results) {
-        const participant = match.participants.find(
-          (item) => item.id === result.participantId,
-        );
-
-        if (!participant) {
-          throw new BadRequestException(
-            "Round result participant was not found.",
-          );
-        }
-
-        const nextScore =
-          participant.finalScore + result.scoreDelta;
-
-        validateInt32(
-          nextScore,
-          "Updated participant score",
-        );
-
-        const updated = await tx.matchParticipant.updateMany({
-          where: {
-            id: participant.id,
-            matchId,
-            finalScore: participant.finalScore,
-          },
-          data: {
-            finalScore: nextScore,
-          },
-        });
-
-        if (updated.count !== 1) {
-          throw new ConflictException(
-            "Participant score changed while recording round results.",
-          );
-        }
-      }
-
-      await tx.matchRoundResult.createMany({
-        data: results.map((result) => ({
-          roundId: round.id,
-          matchId,
-          participantId: result.participantId,
-          scoreDelta: result.scoreDelta,
-          placement: result.placement,
-          isWinner: result.isWinner,
-          completedAt: now,
-          ...(result.metadata !== undefined
-            ? { metadata: result.metadata }
-            : {}),
-        })),
-      });
-
-      const roundUpdate = await tx.matchRound.updateMany({
-        where: {
-          id: round.id,
-          matchId,
-          status: MatchRoundStatus.IN_PROGRESS,
-        },
-        data: {
-          status: MatchRoundStatus.COMPLETED,
-          endsAt: null,
-          endedAt: now,
-          ...(roundMetadata !== undefined
-            ? {
-                metadata: normalizeJson(
-                  {
-                    ...(isJsonObject(round.metadata)
-                      ? round.metadata
-                      : {}),
-                    ...(isJsonObject(roundMetadata)
-                      ? roundMetadata
-                      : {}),
-                  },
-                  "Round metadata",
-                ),
-              }
-            : {}),
-        },
-      });
-
-      if (roundUpdate.count !== 1) {
-        throw new ConflictException(
-          "Round lifecycle changed while recording results.",
-        );
-      }
-
-      roundEventPayload = {
-        roundId: round.id,
-        roundNumber: round.roundNumber,
-        completedAt: now.toISOString(),
-        results: results.map((result) => ({
-          participantId: result.participantId,
-          scoreDelta: result.scoreDelta,
-          placement: result.placement,
-          isWinner: result.isWinner,
-        })),
-      };
+      roundEventPayload = completion.roundEventPayload;
     }
 
     const matchUpdate = await tx.gameMatch.updateMany({

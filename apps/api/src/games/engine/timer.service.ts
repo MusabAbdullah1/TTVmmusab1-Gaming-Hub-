@@ -14,6 +14,7 @@ import {
 import { PrismaService } from "../../database/prisma.service";
 import { GameModuleRegistry } from "./game-module.registry";
 import {
+  MatchRoundStatus,
   MatchStatus,
   TimerStatus,
   TimerType,
@@ -100,12 +101,21 @@ export class TimerService {
           id: request.roundId,
           matchId: request.matchId,
         },
-        select: { id: true },
+        select: { id: true, status: true },
       });
 
       if (!round) {
         throw new BadRequestException(
           "The selected round does not belong to this match.",
+        );
+      }
+
+      if (
+        request.type === TimerType.ROUND_TIMER &&
+        round.status !== MatchRoundStatus.IN_PROGRESS
+      ) {
+        throw new ConflictException(
+          "A round timer can only be started for an IN_PROGRESS round.",
         );
       }
     }
@@ -207,6 +217,69 @@ export class TimerService {
         where: {
           timerId: timer.timerId,
           matchId,
+          status: timer.status,
+        },
+        data: {
+          status: TimerStatus.CANCELLED,
+          endsAt: null,
+          pausedAt: null,
+          remainingMs: null,
+        },
+      });
+
+      this.assertSingleUpdate(update.count);
+
+      await tx.matchTimerEvent.create({
+        data: {
+          timerId: timer.timerId,
+          matchId,
+          eventType: DbTimerEventType.CANCELLED,
+          occurredAt,
+          remainingMs,
+        },
+      });
+    }
+
+    return timers.length;
+  }
+
+  async cancelRoundTimersInTransaction(
+    tx: Prisma.TransactionClient,
+    matchId: string,
+    roundId: string,
+    occurredAt: Date = new Date(),
+  ) {
+    this.validateIdentity(matchId, "Match ID");
+    this.validateIdentity(roundId, "Round ID");
+
+    if (
+      !(occurredAt instanceof Date) ||
+      !Number.isFinite(occurredAt.getTime())
+    ) {
+      throw new BadRequestException("Invalid timer cancellation timestamp.");
+    }
+
+    const timers = await tx.matchTimer.findMany({
+      where: {
+        matchId,
+        roundId,
+        type: TimerType.ROUND_TIMER,
+        status: { in: ACTIVE_TIMER_STATUSES },
+      },
+      orderBy: [{ createdAt: "asc" }, { timerId: "asc" }],
+    });
+
+    for (const timer of timers) {
+      const remainingMs =
+        timer.status === TimerStatus.RUNNING && timer.endsAt
+          ? Math.max(0, timer.endsAt.getTime() - occurredAt.getTime())
+          : timer.remainingMs;
+
+      const update = await tx.matchTimer.updateMany({
+        where: {
+          timerId: timer.timerId,
+          matchId,
+          roundId,
           status: timer.status,
         },
         data: {

@@ -10,11 +10,14 @@ import { ProcessedCommandService } from "./engine/processed-command.service";
 import { EngineCommandService } from "./engine/engine-command.service";
 import { MatchCreationService } from "./engine/match-creation.service";
 import { StartMatchService } from "./engine/start-match.service";
+import { StartRoundService } from "./engine/start-round.service";
+import { CompleteRoundService } from "./engine/complete-round.service";
 import { CompleteMatchService } from "./engine/complete-match.service";
 import { CancelMatchService } from "./engine/cancel-match.service";
 import { AbandonMatchService } from "./engine/abandon-match.service";
 import { ParticipantConnectionService } from "./engine/participant-connection.service";
 import { TimerService } from "./engine/timer.service";
+import { RoundResultService } from "./engine/round-result.service";
 import { MatchTimerLifecycleService } from "./engine/match-timer-lifecycle.service";
 import { TimerSchedulerService } from "./engine/timer-scheduler.service";
 import { OutboxService } from "./engine/outbox.service";
@@ -57,11 +60,14 @@ import {
     EngineCommandService,
     MatchCreationService,
     StartMatchService,
+    StartRoundService,
+    CompleteRoundService,
     CompleteMatchService,
     CancelMatchService,
     AbandonMatchService,
     ParticipantConnectionService,
     TimerService,
+    RoundResultService,
     MatchTimerLifecycleService,
     OutboxService,
     {
@@ -78,6 +84,8 @@ import {
     GameModuleRegistry,
     MatchCreationService,
     StartMatchService,
+    StartRoundService,
+    CompleteRoundService,
     CompleteMatchService,
     CancelMatchService,
     AbandonMatchService,
@@ -91,6 +99,3 @@ import {
   ],
 })
 export class GamesModule {}
-
-
-
