@@ -1,5 +1,4 @@
-﻿
-import {
+﻿import {
   ReconnectExpiryPolicy,
   TimerType,
 } from "./engine.types";
@@ -81,6 +80,34 @@ export interface GameModuleStateUpdate {
 }
 
 /**
+ * Initial state proposed for a new round.
+ * The duration is optional; the Engine owns the authoritative clock.
+ */
+export interface GameModuleRoundStartProposal {
+  readonly gameState: unknown;
+  readonly durationMs?: number;
+  readonly metadata?: Record<string, unknown>;
+}
+
+/**
+ * State and result proposed when completing a round.
+ * The Engine validates and persists the proposal.
+ */
+export interface GameModuleRoundCompletionProposal {
+  readonly gameState: unknown;
+  readonly roundResult: RoundResultProposal;
+}
+
+/**
+ * State proposed when skipping a round.
+ * The Engine owns the skip transition and persistence.
+ */
+export interface GameModuleRoundSkipProposal {
+  readonly gameState: unknown;
+  readonly metadata?: Record<string, unknown>;
+}
+
+/**
  * State and optional final results proposed after a participant forfeits.
  */
 export interface GameModuleForfeitUpdate extends GameModuleStateUpdate {
@@ -118,6 +145,46 @@ export interface GameModule {
     context: GameModuleContext,
   ): Promise<unknown>;
 
+  /**
+   * Validates whether the requested round can start.
+   */
+  validateRoundStart(
+    context: GameModuleContext,
+    roundNumber: number,
+  ): Promise<GameModuleValidation>;
+
+  /**
+   * Proposes the initial game state and optional duration for a round.
+   */
+  createRoundInitialState(
+    context: GameModuleContext,
+    roundNumber: number,
+  ): Promise<GameModuleRoundStartProposal>;
+
+  /**
+   * Validates whether an in-progress round can be completed.
+   */
+  validateRoundCompletion(
+    context: GameModuleContext,
+    roundId: string,
+  ): Promise<GameModuleValidation>;
+
+  /**
+   * Proposes the game state and result for a completed round.
+   */
+  completeRound(
+    context: GameModuleContext,
+    roundId: string,
+  ): Promise<GameModuleRoundCompletionProposal>;
+
+  /**
+   * Proposes the game-state update when a round is skipped.
+   */
+  handleRoundSkip(
+    context: GameModuleContext,
+    roundId: string,
+  ): Promise<GameModuleRoundSkipProposal>;
+
   onParticipantDisconnected(
     context: GameModuleContext,
     participantId: string,
@@ -147,5 +214,3 @@ export interface GameModule {
     savedState: unknown,
   ): Promise<GameModuleRecoveryResult>;
 }
-
-
