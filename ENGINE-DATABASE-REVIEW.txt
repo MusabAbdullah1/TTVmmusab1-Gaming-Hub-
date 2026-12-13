@@ -1,0 +1,286 @@
+﻿DATABASE SCHEMA REVIEW
+Generated: 2026-12-11 11:29:17
+
+enum RoomStatus {
+  LOBBY
+  PLAYING
+  FINISHED
+  CLOSED
+}
+
+----------------------------------------
+
+enum MatchStatus {
+  CREATED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+  ABANDONED
+}
+
+----------------------------------------
+
+enum ParticipantType {
+  ACCOUNT
+  GUEST
+}
+
+----------------------------------------
+
+enum ParticipantStatus {
+  ACTIVE
+  COMPLETED
+  WITHDRAWN
+  DISCONNECTED
+  CANCELLED
+}
+
+----------------------------------------
+
+enum MatchRoundStatus {
+  PENDING
+  IN_PROGRESS
+  COMPLETED
+  SKIPPED
+}
+
+----------------------------------------
+
+model User {
+  id              String    @id @default(cuid())
+  displayName     String
+  username        String?   @unique
+  email           String?   @unique
+  emailVerifiedAt DateTime?
+  avatarUrl       String?
+  coverUrl        String?
+  bio             String?   @db.VarChar(160)
+  statusMessage   String?   @db.VarChar(80)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  emailVerifications  EmailVerification[]
+  authIdentities      AuthIdentity[]
+  guestSessions       GuestSession[]
+  authSessions        AuthSession[]
+  passwordResetTokens PasswordResetToken[]
+  pointAccounts       PointAccount[]
+  roomPlayers         RoomPlayer[]
+  matchParticipants   MatchParticipant[]
+  userRoles           UserRole[]
+}
+
+----------------------------------------
+
+model GuestSession {
+  id          String   @id @default(cuid())
+  tokenHash   String   @unique
+  displayName String
+  userId      String?
+  user        User?    @relation(fields: [userId], references: [id])
+  expiresAt   DateTime
+  createdAt   DateTime @default(now())
+
+  roomPlayers RoomPlayer[]
+}
+
+----------------------------------------
+
+model Game {
+  id          String   @id @default(cuid())
+  key         String   @unique
+  name        String
+  description String?
+  imageUrl    String?
+  category    String?
+  enabled     Boolean  @default(true)
+  isFeatured  Boolean  @default(false)
+  isSupported Boolean  @default(false)
+  sortOrder   Int      @default(0)
+  config      Json?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  rooms   GameRoom[]
+  matches GameMatch[]
+
+  @@index([enabled, sortOrder])
+  @@index([category])
+}
+
+----------------------------------------
+
+model GameRoom {
+  id           String     @id @default(cuid())
+  code         String     @unique
+  gameId       String
+  hostPlayerId String?    @unique
+  status       RoomStatus @default(LOBBY)
+  maxPlayers   Int        @default(12)
+  settings     Json?
+  createdAt    DateTime   @default(now())
+  closedAt     DateTime?
+
+  game       Game          @relation(fields: [gameId], references: [id])
+  hostPlayer RoomPlayer?   @relation("RoomHost", fields: [hostPlayerId], references: [id], onDelete: SetNull)
+  players    RoomPlayer[]  @relation("RoomPlayers")
+  rounds     GameRound[]
+  matches    GameMatch[]
+  messages   ChatMessage[]
+
+  @@index([status, createdAt])
+  @@index([gameId, status])
+}
+
+----------------------------------------
+
+model RoomPlayer {
+  id          String   @id @default(cuid())
+  roomId      String
+  userId      String?
+  guestId     String?
+  displayName String
+  isConnected Boolean  @default(true)
+  isReady     Boolean  @default(false)
+  joinedAt    DateTime @default(now())
+
+  room       GameRoom      @relation("RoomPlayers", fields: [roomId], references: [id], onDelete: Cascade)
+  user       User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
+  guest      GuestSession? @relation(fields: [guestId], references: [id], onDelete: SetNull)
+  hostedRoom GameRoom?     @relation("RoomHost")
+
+  @@index([roomId, isConnected])
+  @@index([userId])
+  @@index([guestId])
+}
+
+----------------------------------------
+
+model GameRound {
+  id             String    @id @default(cuid())
+  roomId         String
+  roundNumber    Int
+  phase          GamePhase @default(LOBBY)
+  drawerPlayerId String?
+  answerHash     String?
+  answerEnc      String?
+  startedAt      DateTime?
+  endsAt         DateTime?
+  endedAt        DateTime?
+
+  room    GameRoom @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  guesses Guess[]
+
+  @@unique([roomId, roundNumber])
+}
+
+----------------------------------------
+
+model ChatMessage {
+  id          String     @id @default(cuid())
+  roomId      String
+  senderId    String?
+  source      ChatSource @default(WEBSITE)
+  displayName String
+  text        String
+  createdAt   DateTime   @default(now())
+
+  room GameRoom @relation(fields: [roomId], references: [id], onDelete: Cascade)
+
+  @@index([roomId, createdAt])
+}
+
+----------------------------------------
+
+model GameMatch {
+  id            String      @id @default(cuid())
+  gameId        String
+  roomId        String?
+  status        MatchStatus @default(CREATED)
+  config        Json?
+  resultSummary Json?
+  createdAt     DateTime    @default(now())
+  startedAt     DateTime?
+  endedAt       DateTime?
+
+  game         Game               @relation(fields: [gameId], references: [id], onDelete: Restrict)
+  room         GameRoom?          @relation(fields: [roomId], references: [id], onDelete: SetNull)
+  participants MatchParticipant[]
+  rounds       MatchRound[]
+
+  @@index([gameId, status, createdAt])
+  @@index([status, startedAt])
+  @@index([roomId, createdAt])
+}
+
+----------------------------------------
+
+model MatchParticipant {
+  id              String            @id @default(cuid())
+  matchId         String
+  userId          String?
+  guestId         String?
+  participantType ParticipantType
+  status          ParticipantStatus @default(ACTIVE)
+  displayName     String
+  finalScore      Int               @default(0)
+  placement       Int?
+  joinedAt        DateTime          @default(now())
+  finishedAt      DateTime?
+  metadata        Json?
+
+  match        GameMatch          @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  user         User?              @relation(fields: [userId], references: [id], onDelete: SetNull)
+  roundResults MatchRoundResult[]
+
+  @@unique([matchId, userId])
+  @@unique([matchId, guestId])
+  @@unique([id, matchId])
+  @@index([userId, joinedAt])
+  @@index([guestId, joinedAt])
+  @@index([matchId, status])
+  @@index([matchId, placement])
+}
+
+----------------------------------------
+
+model MatchRound {
+  id          String           @id @default(cuid())
+  matchId     String
+  roundNumber Int
+  status      MatchRoundStatus @default(PENDING)
+  startedAt   DateTime?
+  endsAt      DateTime?
+  endedAt     DateTime?
+  metadata    Json?
+
+  match   GameMatch          @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  results MatchRoundResult[]
+
+  @@unique([matchId, roundNumber])
+  @@unique([id, matchId])
+  @@index([matchId, status])
+}
+
+----------------------------------------
+
+model MatchRoundResult {
+  id            String    @id @default(cuid())
+  roundId       String
+  participantId String
+  matchId       String
+  scoreDelta    Int       @default(0)
+  placement     Int?
+  isWinner      Boolean   @default(false)
+  completedAt   DateTime?
+  metadata      Json?
+
+  round       MatchRound       @relation(fields: [roundId, matchId], references: [id, matchId], onDelete: Cascade)
+  participant MatchParticipant @relation(fields: [participantId, matchId], references: [id, matchId], onDelete: Cascade)
+
+  @@unique([roundId, participantId])
+  @@index([participantId])
+}
+
+----------------------------------------
+

@@ -1,0 +1,523 @@
+﻿**********************
+Windows PowerShell transcript start
+Start time: 20261211112547
+Username: MUSABPC\MMUSAB
+RunAs User: MUSABPC\MMUSAB
+Configuration Name: 
+Machine: MUSABPC (Microsoft Windows NT 10.0.26300.0)
+Host Application: C:\WINDOWS\System32\WindowsPowerShell\v1.0\powershell.exe -noexit -command try { . "c:\Users\جنون اللعبة\AppData\Local\Programs\Microsoft VS Code\b26542a094\resources\app\out\vs\workbench\contrib\terminal\common\scripts\shellIntegration.ps1" } catch {}
+Process ID: 39488
+PSVersion: 5.1.26100.9818
+PSEdition: Desktop
+PSCompatibleVersions: 1.0, 2.0, 3.0, 4.0, 5.0, 5.1.26100.9818
+BuildVersion: 10.0.26100.9818
+CLRVersion: 4.0.30319.42000
+WSManStackVersion: 3.0
+PSRemotingProtocolVersion: 2.3
+SerializationVersion: 1.1.0.1
+**********************
+Transcript started, output file is .\ENGINE-FULL-AUDIT.txt
+]633;D;0]633;A]633;P;Cwd=C:\x5cUsers\x5cجنون اللعبة\x5cDesktop\x5cttvmmusab1-gaming-hubPS C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub> ]633;B
+]633;D]633;A]633;P;Cwd=C:\x5cUsers\x5cجنون اللعبة\x5cDesktop\x5cttvmmusab1-gaming-hubPS C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub> ]633;B
+PS>try {
+    Write-Host "`n========== 1. PROJECT STRUCTURE ==========" -ForegroundColor Cyan
+    Get-ChildItem ".\apps\api\src" -Recurse -File |
+        Select-Object -ExpandProperty FullName |
+        ForEach-Object { $_.Replace((Get-Location).Path + "\", "") }
+
+    Write-Host "`n========== 2. GAME / ROOM / REALTIME REFERENCES ==========" -ForegroundColor Cyan
+    Get-ChildItem ".\apps\api\src" -Recurse -File -Include *.ts |
+        Select-String -Pattern "draw-guess|Draw & Guess|GameRound|drawerPlayerId|phase|roundNumber|startGame|endGame|finishGame|validateHost|GameGateway|WebSocketGateway|SubscribeMessage|Server|WebSocketServer|statistics|leaderboard|rating|MatchParticipant|GameMatch|MatchRound" |
+        Select-Object Path, LineNumber, Line
+
+    Write-Host "`n========== 3. PLATFORM / ENGINE DIRECTORIES ==========" -ForegroundColor Cyan
+    $dirs = @(
+        ".\apps\api\src\platform",
+        ".\apps\api\src\realtime",
+        ".\apps\api\src\game-engine",
+        ".\apps\api\src\game-modules",
+        ".\apps\api\src\statistics",
+        ".\apps\api\src\games",
+        ".\apps\api\src\rooms"
+    )
+    foreach ($dir in $dirs) {
+        Write-Host "`n--- $dir ---" -ForegroundColor Yellow
+        if (Test-Path $dir) {
+            Get-ChildItem $dir -Recurse -File |
+                Select-Object -ExpandProperty FullName |
+                ForEach-Object { $_.Replace((Get-Location).Path + "\", "") }
+        } else {
+            Write-Host "NOT FOUND"
+        }
+    }
+
+    Write-Host "`n========== 4. PRISMA MODELS AND ENUMS ==========" -ForegroundColor Cyan
+    Select-String -Path ".\packages\database\prisma\schema.prisma" `
+        -Pattern "^model |^enum |MatchStatus|ParticipantType|ParticipantStatus|MatchRoundStatus|GameMatch|MatchParticipant|MatchRound|MatchRoundResult|GameRoom|RoomPlayer|GameRound|User|GuestSession" `
+        -Context 0,3
+
+    Write-Host "`n========== 5. API MODULES / CONTROLLERS / SERVICES ==========" -ForegroundColor Cyan
+    Get-ChildItem ".\apps\api\src" -Recurse -File -Include *.module.ts,*.controller.ts,*.service.ts,*.gateway.ts |
+        Select-Object FullName
+
+    Write-Host "`n========== 6. REALTIME AND ROOM SOURCE ==========" -ForegroundColor Cyan
+    Get-ChildItem ".\apps\api\src" -Recurse -File -Include *.ts |
+        Where-Object { $_.FullName -match "gateway|realtime|rooms|game-engine|platform" } |
+        ForEach-Object {
+            Write-Host "`n--- $($_.FullName.Replace((Get-Location).Path + '\', '')) ---" -ForegroundColor Yellow
+            Select-String -Path $_.FullName -Pattern "class |constructor|async |@Get|@Post|@SubscribeMessage|@WebSocketGateway|@WebSocketServer|emit\(|\.create\(|\.update\(|\.delete|findUnique|findMany|findFirst|transaction|GameRound|GameMatch|MatchParticipant|MatchRound" |
+                Select-Object LineNumber, Line
+        }
+
+    Write-Host "`n========== 7. TEST FILES ==========" -ForegroundColor Cyan
+    Get-ChildItem ".\apps" -Recurse -File -Include *.spec.ts,*.e2e-spec.ts,*.test.ts |
+        Select-Object -ExpandProperty FullName
+
+    Write-Host "`n========== 8. PACKAGE SCRIPTS ==========" -ForegroundColor Cyan
+    Get-Content ".\package.json"
+    Get-Content ".\apps\api\package.json"
+    Get-Content ".\packages\database\package.json"
+
+    Write-Host "`n========== 9. DATABASE MIGRATION FILES ==========" -ForegroundColor Cyan
+    Get-ChildItem ".\packages\database\prisma\migrations" -Directory |
+        Select-Object -ExpandProperty Name
+
+    Write-Host "`n========== 10. CURRENT GIT STATUS ==========" -ForegroundColor Cyan
+    git status --short
+
+    Write-Host "`n========== AUDIT FINISHED ==========" -ForegroundColor Green
+}
+finally {
+    Stop-Transcript
+}
+
+========== 1. PROJECT STRUCTURE ==========
+apps\api\src\app.module.ts
+apps\api\src\game.gateway.ts
+apps\api\src\health.controller.ts
+apps\api\src\main.ts
+apps\api\src\auth\auth.controller.ts
+apps\api\src\auth\auth.module.ts
+apps\api\src\auth\auth.service.ts
+apps\api\src\auth\oauth.controller.ts
+apps\api\src\auth\oauth.controller.ts.bak
+apps\api\src\auth\oauth.controller.ts.pkce-backup
+apps\api\src\auth\oauth.service.ts
+apps\api\src\auth\oauth.service.ts.bak
+apps\api\src\auth\dto\forgot-password.dto.ts
+apps\api\src\auth\dto\login.dto.ts
+apps\api\src\auth\dto\register.dto.ts
+apps\api\src\auth\dto\resend-verification.dto.ts
+apps\api\src\auth\dto\reset-password.dto.ts
+apps\api\src\database\prisma.module.ts
+apps\api\src\database\prisma.service.ts
+apps\api\src\games\games.module.ts
+apps\api\src\games\engine\game-engine.service.ts
+apps\api\src\guests\guests.controller.ts
+apps\api\src\guests\guests.module.ts
+apps\api\src\guests\guests.service.ts
+apps\api\src\guests\dto\create-guest.dto.ts
+apps\api\src\mail\mail.module.ts
+apps\api\src\mail\mail.service.ts
+apps\api\src\permissions\permissions.module.ts
+apps\api\src\permissions\permissions.service.ts
+apps\api\src\platform\players\player-identity.module.ts
+apps\api\src\platform\players\player-identity.service.ts
+apps\api\src\roles\roles.module.ts
+apps\api\src\roles\roles.service.ts
+apps\api\src\rooms\rooms.controller.ts
+apps\api\src\rooms\rooms.module.ts
+apps\api\src\rooms\rooms.service.ts
+apps\api\src\rooms\dto\create-room.dto.ts
+apps\api\src\users\users.controller.ts
+apps\api\src\users\users.module.ts
+apps\api\src\users\users.service.ts
+apps\api\src\users\dto\create-user.dto.ts
+apps\api\src\users\dto\update-profile.dto.ts
+
+========== 2. GAME / ROOM / REALTIME REFERENCES ==========
+
+
+========== 3. PLATFORM / ENGINE DIRECTORIES ==========
+
+--- .\apps\api\src\platform ---
+
+--- .\apps\api\src\realtime ---
+
+--- .\apps\api\src\game-engine ---
+
+--- .\apps\api\src\game-modules ---
+
+--- .\apps\api\src\statistics ---
+
+--- .\apps\api\src\games ---
+
+--- .\apps\api\src\rooms ---
+
+========== 4. PRISMA MODELS AND ENUMS ==========
+
+========== 5. API MODULES / CONTROLLERS / SERVICES ==========
+
+========== 6. REALTIME AND ROOM SOURCE ==========
+
+--- apps\api\src\games\engine\game-engine.service.ts ---
+
+--- apps\api\src\platform\players\player-identity.module.ts ---
+
+--- apps\api\src\platform\players\player-identity.service.ts ---
+
+--- apps\api\src\rooms\dto\create-room.dto.ts ---
+
+--- apps\api\src\rooms\rooms.controller.ts ---
+
+--- apps\api\src\rooms\rooms.module.ts ---
+
+--- apps\api\src\rooms\rooms.service.ts ---
+
+--- apps\api\src\game.gateway.ts ---
+
+========== 7. TEST FILES ==========
+
+========== 8. PACKAGE SCRIPTS ==========
+Path                                                                                                LineNumber Line
+----                                                                                                ---------- ----
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\apps\api\src\auth\oauth.service.ts                        7   InternalServerErrorException,
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\apps\api\src\auth\oauth.service.ts                      120       throw new InternalServerErrorException(
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\apps\api\src\auth\oauth.service.ts                      132       throw new InternalServerErrorException(
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\apps\api\src\auth\oauth.service.ts                      146       throw new InternalServerErrorException(
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\apps\api\src\auth\oauth.service.ts                      198       throw new InternalServerErrorException(
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\apps\api\src\games\engine\game-engine.service.ts         56   async validateHost(
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\apps\api\src\games\engine\game-engine.service.ts         90   async startGame(roomCode: string) {
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\apps\api\src\games\engine\game-engine.service.ts        126       const round = await tx.gameRound.create({
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\apps\api\src\games\engine\game-engine.service.ts        129           roundNumber: 1,
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\apps\api\src\games\engine\game-engine.service.ts        130           phase: "DRAWING",
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\apps\api\src\games\engine\game-engine.service.ts        131           drawerPlayerId: drawer.id,
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\apps\api\src\games\engine\game-engine.service.ts        149         roundNumber: round.roundNumber,
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\apps\api\src\games\engine\game-engine.service.ts        150         phase: round.phase,
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\apps\api\src\games\engine\game-engine.service.ts        151         drawerPlayerId: drawer.id,
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\apps\api\src\mail\mail.service.ts                         4   InternalServerErrorException,
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\apps\api\src\mail\mail.service.ts                        85       throw new InternalServerErrorException(
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\apps\api\src\mail\mail.service.ts                       147       throw new InternalServerErrorException(
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\apps\api\src\rooms\rooms.controller.ts                   88   async startGame(
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\apps\api\src\rooms\rooms.controller.ts                   94     await this.gameEngineService.validateHost(id...
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\apps\api\src\rooms\rooms.controller.ts                   96     return this.gameEngineService.startGame(code);
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\apps\api\src\rooms\rooms.service.ts                     282           orderBy: { roundNumber: "desc" },
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\apps\api\src\rooms\rooms.service.ts                     286             roundNumber: true,
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\apps\api\src\rooms\rooms.service.ts                     287             phase: true,
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\apps\api\src\rooms\rooms.service.ts                     288             drawerPlayerId: true,
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\apps\api\src\app.module.ts                                4 import { GameGateway } from "./game.gateway";
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\apps\api\src\app.module.ts                               26   providers: [GameGateway],
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\apps\api\src\game.gateway.ts                              3   SubscribeMessage, WebSocketGateway, WebSocketS...
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\apps\api\src\game.gateway.ts                              5 import { Server, Socket } from "socket.io";
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\apps\api\src\game.gateway.ts                             10 @WebSocketGateway({ cors: { origin: process.env....
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\apps\api\src\game.gateway.ts                             11 export class GameGateway implements OnGatewayCon...
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\apps\api\src\game.gateway.ts                             12   @WebSocketServer() server!: Server;
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\apps\api\src\game.gateway.ts                             20   @SubscribeMessage("room:join")
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\apps\api\src\game.gateway.ts                             31     this.server.to(roomCode).emit("room:player-j...
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\apps\api\src\game.gateway.ts                             37   @SubscribeMessage("game:draw")
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\apps\api\src\game.gateway.ts                             47     this.server.to(roomCode).emit("game:draw", {
+apps\api\src\platform\players\player-identity.module.ts
+apps\api\src\platform\players\player-identity.service.ts
+apps\api\src\games\games.module.ts
+apps\api\src\games\engine\game-engine.service.ts
+apps\api\src\rooms\rooms.controller.ts
+apps\api\src\rooms\rooms.module.ts
+apps\api\src\rooms\rooms.service.ts
+apps\api\src\rooms\dto\create-room.dto.ts
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\packages\database\prisma\schema.prisma                   10 enum AuthProvider {
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\packages\database\prisma\schema.prisma                   18 enum VerificationStatus {
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\packages\database\prisma\schema.prisma                   24 enum RoomStatus {
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\packages\database\prisma\schema.prisma                   31 enum GamePhase {
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\packages\database\prisma\schema.prisma                   38 enum PointReason {
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\packages\database\prisma\schema.prisma                   47 enum ChatSource {
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\packages\database\prisma\schema.prisma                   53 enum MatchStatus {
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\packages\database\prisma\schema.prisma                   61 enum ParticipantType {
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\packages\database\prisma\schema.prisma                   66 enum ParticipantStatus {
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\packages\database\prisma\schema.prisma                   74 enum MatchRoundStatus {
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\packages\database\prisma\schema.prisma                   81 model User {
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\packages\database\prisma\schema.prisma                   84   username        String?   @unique
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\packages\database\prisma\schema.prisma                   96   guestSessions       GuestSession[]
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\packages\database\prisma\schema.prisma                  100   roomPlayers         RoomPlayer[]
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\packages\database\prisma\schema.prisma                  101   matchParticipants   MatchParticipant[]
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\packages\database\prisma\schema.prisma                  102   userRoles           UserRole[]
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\packages\database\prisma\schema.prisma                  105 model AuthSession {
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\packages\database\prisma\schema.prisma                  107   userId     String
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\packages\database\prisma\schema.prisma                  113   userAgent  String?
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\packages\database\prisma\schema.prisma                  116   user User @relation(fields: [userId], referenc...
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\packages\database\prisma\schema.prisma                  118   @@index([userId, expiresAt])
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\packages\database\prisma\schema.prisma                  121 model AuthIdentity {
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\packages\database\prisma\schema.prisma                  123   userId            String
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\packages\database\prisma\schema.prisma                  126   providerUsername  String?
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\packages\database\prisma\schema.prisma                  135   user User @relation(fields: [userId], referenc...
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\packages\database\prisma\schema.prisma                  138   @@index([userId])
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\packages\database\prisma\schema.prisma                  141 model EmailVerification {
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\packages\database\prisma\schema.prisma                  143   userId     String
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\packages\database\prisma\schema.prisma                  151   user User @relation(fields: [userId], referenc...
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\packages\database\prisma\schema.prisma                  153   @@index([userId, status])
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\packages\database\prisma\schema.prisma                  157 model PasswordResetToken {
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\packages\database\prisma\schema.prisma                  159   userId    String
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\packages\database\prisma\schema.prisma                  165   user User @relation(fields: [userId], referenc...
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\packages\database\prisma\schema.prisma                  167   @@index([userId, expiresAt])
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\packages\database\prisma\schema.prisma                  170 model Role {
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\packages\database\prisma\schema.prisma                  179   users       UserRole[]
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\packages\database\prisma\schema.prisma                  183 model Permission {
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\packages\database\prisma\schema.prisma                  193 model UserRole {
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\packages\database\prisma\schema.prisma                  195   userId     String
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\packages\database\prisma\schema.prisma                  200   user User @relation(fields: [userId], referenc...
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\packages\database\prisma\schema.prisma                  203   @@unique([userId, roleId])
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\packages\database\prisma\schema.prisma                  207 model RolePermission {
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\packages\database\prisma\schema.prisma                  219 model GuestSession {
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\packages\database\prisma\schema.prisma                  223   userId      String?
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\packages\database\prisma\schema.prisma                  224   user        User?    @relation(fields: [userId...
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\packages\database\prisma\schema.prisma                  228   roomPlayers RoomPlayer[]
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\packages\database\prisma\schema.prisma                  231 model Game {
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\packages\database\prisma\schema.prisma                  246   rooms   GameRoom[]
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\packages\database\prisma\schema.prisma                  247   matches GameMatch[]
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\packages\database\prisma\schema.prisma                  253 model GameRoom {
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\packages\database\prisma\schema.prisma                  265   hostPlayer RoomPlayer?   @relation("RoomHost",...
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\packages\database\prisma\schema.prisma                  266   players    RoomPlayer[]  @relation("RoomPlayers")
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\packages\database\prisma\schema.prisma                  267   rounds     GameRound[]
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\packages\database\prisma\schema.prisma                  268   matches    GameMatch[]
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\packages\database\prisma\schema.prisma                  275 model RoomPlayer {
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\packages\database\prisma\schema.prisma                  278   userId      String?
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\packages\database\prisma\schema.prisma                  285   room       GameRoom      @relation("RoomPlayer...
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\packages\database\prisma\schema.prisma                  286   user       User?         @relation(fields: [us...
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\packages\database\prisma\schema.prisma                  287   guest      GuestSession? @relation(fields: [gu...
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\packages\database\prisma\schema.prisma                  288   hostedRoom GameRoom?     @relation("RoomHost")
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\packages\database\prisma\schema.prisma                  291   @@index([userId])
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\packages\database\prisma\schema.prisma                  295 model GameRound {
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\packages\database\prisma\schema.prisma                  307   room    GameRoom @relation(fields: [roomId], r...
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\packages\database\prisma\schema.prisma                  313 model Guess {
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\packages\database\prisma\schema.prisma                  321   round GameRound @relation(fields: [roundId], r...
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\packages\database\prisma\schema.prisma                  326 model ChatMessage {
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\packages\database\prisma\schema.prisma                  335   room GameRoom @relation(fields: [roomId], refe...
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\packages\database\prisma\schema.prisma                  340 model PointAccount {
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\packages\database\prisma\schema.prisma                  342   userId  String @unique
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\packages\database\prisma\schema.prisma                  345   user    User               @relation(fields: [...
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\packages\database\prisma\schema.prisma                  349 model PointTransaction {
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\packages\database\prisma\schema.prisma                  363 model Reward {
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\packages\database\prisma\schema.prisma                  373 model RewardRedemption {
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\packages\database\prisma\schema.prisma                  376   userId    String
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\packages\database\prisma\schema.prisma                  382   @@index([userId, createdAt])
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\packages\database\prisma\schema.prisma                  385 model TwitchEvent {
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\packages\database\prisma\schema.prisma                  393 model SiteSetting {
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\packages\database\prisma\schema.prisma                  404 model SiteContent {
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\packages\database\prisma\schema.prisma                  421 model MediaAsset {
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\packages\database\prisma\schema.prisma                  437 model AuditLog {
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\packages\database\prisma\schema.prisma                  439   actorUserId String?
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\packages\database\prisma\schema.prisma                  447   userAgent   String?
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\packages\database\prisma\schema.prisma                  450   @@index([actorUserId, createdAt])
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\packages\database\prisma\schema.prisma                  456 model GameMatch {
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\packages\database\prisma\schema.prisma                  460   status        MatchStatus @default(CREATED)
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\packages\database\prisma\schema.prisma                  468   room         GameRoom?          @relation(fiel...
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\packages\database\prisma\schema.prisma                  469   participants MatchParticipant[]
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\packages\database\prisma\schema.prisma                  470   rounds       MatchRound[]
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\packages\database\prisma\schema.prisma                  478 // from the temporary GuestSession lifecycle.
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\packages\database\prisma\schema.prisma                  479 model MatchParticipant {
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\packages\database\prisma\schema.prisma                  482   userId          String?
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\packages\database\prisma\schema.prisma                  484   participantType ParticipantType
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\packages\database\prisma\schema.prisma                  485   status          ParticipantStatus @default(ACT...
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\packages\database\prisma\schema.prisma                  493   match        GameMatch          @relation(fiel...
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\packages\database\prisma\schema.prisma                  494   user         User?              @relation(fiel...
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\packages\database\prisma\schema.prisma                  495   roundResults MatchRoundResult[]
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\packages\database\prisma\schema.prisma                  497   @@unique([matchId, userId])
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\packages\database\prisma\schema.prisma                  500   @@index([userId, joinedAt])
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\packages\database\prisma\schema.prisma                  507 model MatchRound {
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\packages\database\prisma\schema.prisma                  511   status      MatchRoundStatus @default(PENDING)
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\packages\database\prisma\schema.prisma                  517   match   GameMatch          @relation(fields: [...
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\packages\database\prisma\schema.prisma                  518   results MatchRoundResult[]
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\packages\database\prisma\schema.prisma                  526 model MatchRoundResult {
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\packages\database\prisma\schema.prisma                  537   round       MatchRound       @relation(fields:...
+C:\Users\جنون اللعبة\Desktop\ttvmmusab1-gaming-hub\packages\database\prisma\schema.prisma                  538   participant MatchParticipant @relation(fields:...
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+                                                                                                            13 export class GameEngineService {
+                                                                                                            14   constructor(
+                                                                                                            18   async validateRoomForStart(
+                                                                                                            21     const room = await this.prisma.gameRoom.find...
+                                                                                                            56   async validateHost(
+                                                                                                            60     const room = await this.prisma.gameRoom.find...
+                                                                                                            90   async startGame(roomCode: string) {
+                                                                                                            91     return this.prisma.$transaction(async (tx) => {
+                                                                                                            92       const room = await tx.gameRoom.findUnique({
+                                                                                                           126       const round = await tx.gameRound.create({
+                                                                                                           136       await tx.gameRoom.update({
+                                                                                                            12 export class PlayerIdentityModule {}
+                                                                                                            22 export class PlayerIdentityService {
+                                                                                                            23   constructor(
+                                                                                                            56   async resolve(request: Request): Promise<Playe...
+                                                                                                            13 export class CreateRoomDto {
+                                                                                                            18 export class RoomsController {
+                                                                                                            19   constructor(
+                                                                                                            25   @Post()
+                                                                                                            26   async createRoom(
+                                                                                                            34   @Get(":code")
+                                                                                                            35   async getRoom(
+                                                                                                            41   @Get(":code/me")
+                                                                                                            42   async getMyRoomPlayer(
+                                                                                                            50   @Post(":code/join")
+                                                                                                            51   async joinRoom(
+                                                                                                            59   @Post(":code/leave")
+                                                                                                            60   async leaveRoom(
+                                                                                                            68   @Post(":code/kick/:playerId")
+                                                                                                            69   async kickPlayer(
+                                                                                                            78   @Post(":code/ready")
+                                                                                                            79   async toggleReady(
+                                                                                                            87   @Post(":code/start")
+                                                                                                            88   async startGame(
+                                                                                                            19 export class RoomsModule {}
+                                                                                                            15 export class RoomsService {
+                                                                                                            16   constructor(private readonly prisma: PrismaSer...
+                                                                                                            31   async getMyRoomPlayer(identity: PlayerIdentity...
+                                                                                                            32     const room = await this.prisma.gameRoom.find...
+                                                                                                            56   async leaveRoom(identity: PlayerIdentity, code...
+                                                                                                            57     return this.prisma.$transaction(async (tx) => {
+                                                                                                            58       const room = await tx.gameRoom.findUnique({
+                                                                                                            82         await tx.gameRoom.update({
+                                                                                                            91         await tx.gameRoom.update({
+                                                                                                            97       await tx.roomPlayer.delete({
+                                                                                                           108   async kickPlayer(
+                                                                                                           113     return this.prisma.$transaction(async (tx) => {
+                                                                                                           114       const room = await tx.gameRoom.findUnique({
+                                                                                                           145       await tx.roomPlayer.delete({
+                                                                                                           156   async toggleReady(identity: PlayerIdentity, co...
+                                                                                                           157     return this.prisma.$transaction(async (tx) => {
+                                                                                                           158       const room = await tx.gameRoom.findUnique({
+                                                                                                           179       const updatedPlayer = await tx.roomPlayer....
+                                                                                                           191   async createRoom(
+                                                                                                           195     const game = await this.prisma.game.findUniq...
+                                                                                                           213     const room = await this.prisma.$transaction(...
+                                                                                                           214       const createdRoom = await tx.gameRoom.crea...
+                                                                                                           225       const hostPlayer = await tx.roomPlayer.cre...
+                                                                                                           235       return tx.gameRoom.update({
+                                                                                                           252   async getRoom(
+                                                                                                           255     const room = await this.prisma.gameRoom.find...
+                                                                                                           307   async joinRoom(
+                                                                                                           311     return this.prisma.$transaction(async (tx) => {
+                                                                                                           312       const room = await tx.gameRoom.findUnique({
+                                                                                                           340       const player = await tx.roomPlayer.create({
+                                                                                                            10 @WebSocketGateway({ cors: { origin: process.env....
+                                                                                                            11 export class GameGateway implements OnGatewayCon...
+                                                                                                            12   @WebSocketServer() server!: Server;
+                                                                                                            15     client.emit("hub:connected", { socketId: cli...
+                                                                                                            20   @SubscribeMessage("room:join")
+                                                                                                            31     this.server.to(roomCode).emit("room:player-j...
+                                                                                                            37   @SubscribeMessage("game:draw")
+                                                                                                            47     this.server.to(roomCode).emit("game:draw", {
+{
+  "name": "ttvmmusab1-gaming-hub",
+  "private": true,
+  "packageManager": "pnpm@9.15.0",
+  "scripts": {
+    "dev": "pnpm --parallel --filter @hub/web --filter @hub/api dev",
+    "db:generate": "pnpm --filter @hub/database db:generate",
+    "db:push": "pnpm --filter @hub/database db:push",
+    "db:studio": "pnpm --filter @hub/database db:studio"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.3"
+  }
+}
+{
+  "name": "@hub/api",
+  "private": true,
+  "scripts": {
+    "dev": "nest start --watch",
+    "build": "nest build",
+    "start": "node dist/main"
+  },
+  "dependencies": {
+    "@hub/database": "workspace:*",
+    "@nestjs/common": "^10.4.15",
+    "@nestjs/core": "^10.4.15",
+    "@nestjs/platform-express": "^10.4.15",
+    "@nestjs/platform-socket.io": "^10.4.15",
+    "@nestjs/throttler": "^6.8.0",
+    "@nestjs/websockets": "^10.4.15",
+    "argon2": "^0.45.2",
+    "class-transformer": "^0.5.1",
+    "class-validator": "^0.15.1",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "multer": "^2.5.0",
+    "reflect-metadata": "^0.2.2",
+    "resend": "^6.43.1",
+    "rxjs": "^7.8.1",
+    "socket.io": "^4.8.1"
+  },
+  "devDependencies": {
+    "@nestjs/cli": "^10.4.9",
+    "@types/express": "^5.0.6",
+    "@types/multer": "^2.3.0",
+    "@types/node": "^22.10.5",
+    "ts-node": "^10.9.2",
+    "typescript": "^5.7.3"
+  }
+}
+{
+  "name": "@hub/database",
+  "private": true,
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "db:generate": "prisma generate",
+    "db:push": "prisma db push",
+    "db:studio": "prisma studio",
+    "db:seed": "tsx prisma/seed.ts"
+  },
+  "dependencies": {
+    "@prisma/client": "^6.2.1"
+  },
+  "devDependencies": {
+    "prisma": "^6.2.1",
+    "tsx": "^4.23.15"
+  }
+}
+
+========== 9. DATABASE MIGRATION FILES ==========
+20261211071129_enforce_match_round_result_integrity
+20261211090000_baseline
+20261211100000_add_match_history
+
+========== 10. CURRENT GIT STATUS ==========
+
+
+========== AUDIT FINISHED ==========
+**********************
+Windows PowerShell transcript end
+End time: 20261211112549
+**********************

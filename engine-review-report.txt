@@ -1,0 +1,613 @@
+﻿ENGINE CONTRACTS REVIEW
+Generated: 12/12/2026 06:28:44
+
+
+===== apps/api/src/games/engine/contracts =====
+
+--- apps\api\src\games\engine\contracts\engine.types.ts ---
+
+/**
+ * Shared, game-agnostic types for the Gaming Hub engine.
+ * This file must not contain rules or state specific to any game.
+ */
+
+export enum MatchStatus {
+  CREATED = "CREATED",
+  IN_PROGRESS = "IN_PROGRESS",
+  COMPLETED = "COMPLETED",
+  CANCELLED = "CANCELLED",
+  ABANDONED = "ABANDONED",
+}
+
+export enum MatchRoundStatus {
+  PENDING = "PENDING",
+  IN_PROGRESS = "IN_PROGRESS",
+  COMPLETED = "COMPLETED",
+  SKIPPED = "SKIPPED",
+}
+
+export enum ParticipantType {
+  ACCOUNT = "ACCOUNT",
+  GUEST = "GUEST",
+}
+
+export enum ParticipantStatus {
+  ACTIVE = "ACTIVE",
+  COMPLETED = "COMPLETED",
+  WITHDRAWN = "WITHDRAWN",
+  DISCONNECTED = "DISCONNECTED",
+  CANCELLED = "CANCELLED",
+}
+
+export enum MatchOutcome {
+  WIN = "WIN",
+  LOSS = "LOSS",
+  DRAW = "DRAW",
+}
+
+export enum ReconnectExpiryPolicy {
+  CONTINUE = "CONTINUE",
+  FORFEIT = "FORFEIT",
+  CANCEL_MATCH = "CANCEL_MATCH",
+}
+
+export enum TimerType {
+  MATCH_TIMER = "MATCH_TIMER",
+  ROUND_TIMER = "ROUND_TIMER",
+  PLAYER_TIMER = "PLAYER_TIMER",
+  RECONNECT_TIMER = "RECONNECT_TIMER",
+  CUSTOM_TIMER = "CUSTOM_TIMER",
+}
+
+export enum ResultSource {
+  GAME_MODULE = "GAME_MODULE",
+  SYSTEM = "SYSTEM",
+  ADMIN_CORRECTION = "ADMIN_CORRECTION",
+}
+
+export enum TimerStatus {
+  SCHEDULED = "SCHEDULED",
+  RUNNING = "RUNNING",
+  PAUSED = "PAUSED",
+  COMPLETED = "COMPLETED",
+  CANCELLED = "CANCELLED",
+}
+
+--- apps\api\src\games\engine\contracts\game-module.contract.ts ---
+
+import {
+  ReconnectExpiryPolicy,
+  TimerType,
+} from "./engine.types";
+
+import { MatchContext } from "./match.types";
+import { MatchParticipant } from "./participant.types";
+import { MatchRound } from "./round.types";
+import {
+  GameResultProposal,
+  RoundResultProposal,
+} from "./result.types";
+import { TimerExpiryEvent } from "./timer.types";
+
+/**
+ * Recursively prevents a Game Module from mutating
+ * engine-owned context through TypeScript references.
+ */
+export type DeepReadonly<T> =
+  T extends (...args: never[]) => unknown
+    ? T
+    : T extends Date
+      ? Readonly<T>
+      : T extends readonly (infer U)[]
+        ? readonly DeepReadonly<U>[]
+        : T extends object
+          ? { readonly [K in keyof T]: DeepReadonly<T[K]> }
+          : T;
+
+/**
+ * Public metadata describing an independently versioned game module.
+ */
+export interface GameModuleManifest {
+  readonly key: string;
+  readonly name: string;
+  readonly version: string;
+  readonly configVersion: string;
+
+  readonly minPlayers: number;
+  readonly maxPlayers: number;
+
+  /**
+   * Defaults to 60 seconds when omitted.
+   */
+  readonly reconnectGracePeriodMs?: number;
+
+  readonly reconnectExpiryPolicy: ReconnectExpiryPolicy;
+
+  readonly supportedTimers: readonly TimerType[];
+  readonly supportsRecovery: boolean;
+}
+
+/**
+ * Read-only context provided by the engine to a game module.
+ */
+export interface GameModuleContext {
+  readonly match: DeepReadonly<MatchContext>;
+  readonly participants: readonly DeepReadonly<MatchParticipant>[];
+  readonly rounds: readonly DeepReadonly<MatchRound>[];
+
+  readonly gameState: DeepReadonly<unknown>;
+}
+
+/**
+ * Standard validation response.
+ */
+export interface GameModuleValidation {
+  readonly valid: boolean;
+  readonly reason?: string;
+  readonly code?: string;
+}
+
+/**
+ * A proposed game-state update.
+ * The Engine remains responsible for validating and persisting it.
+ */
+export interface GameModuleStateUpdate {
+  readonly gameState: unknown;
+  readonly roundResult?: RoundResultProposal;
+}
+
+/**
+ * Recovery response returned by the game module.
+ */
+export interface GameModuleRecoveryResult {
+  readonly canResume: boolean;
+  readonly gameState?: unknown;
+  readonly reason?: string;
+}
+
+/**
+ * Game modules define game rules and propose state/results.
+ * They cannot persist results or control engine idempotency.
+ */
+export interface GameModule {
+  readonly manifest: GameModuleManifest;
+
+  validateStart(
+    context: GameModuleContext,
+  ): Promise<GameModuleValidation>;
+
+  createInitialState(
+    context: GameModuleContext,
+  ): Promise<unknown>;
+
+  onParticipantDisconnected(
+    context: GameModuleContext,
+    participantId: string,
+  ): Promise<GameModuleStateUpdate>;
+
+  onParticipantReconnected(
+    context: GameModuleContext,
+    participantId: string,
+  ): Promise<GameModuleStateUpdate>;
+
+  handleTimerExpiry(
+    context: GameModuleContext,
+    event: TimerExpiryEvent,
+  ): Promise<GameModuleStateUpdate>;
+
+  getFinalResults(
+    context: GameModuleContext,
+  ): Promise<GameResultProposal>;
+
+  restoreState(
+    context: GameModuleContext,
+    savedState: unknown,
+  ): Promise<GameModuleRecoveryResult>;
+}
+
+--- apps\api\src\games\engine\contracts\index.ts ---
+export * from "./engine.types";
+export * from "./match.types";
+export * from "./participant.types";
+export * from "./round.types";
+export * from "./result.types";
+export * from "./timer.types";
+export * from "./game-module.contract";
+
+--- apps\api\src\games\engine\contracts\match.types.ts ---
+
+import { MatchStatus } from "./engine.types";
+import { ParticipantJoinRequest } from "./participant.types";
+
+/**
+ * Immutable identity and configuration snapshots for a match.
+ */
+export interface MatchIdentity {
+  readonly matchId: string;
+  readonly gameId: string;
+  readonly gameKey: string;
+  readonly gameVersion: string;
+  readonly roomId: string | null;
+}
+
+export interface MatchConfigSnapshot {
+  readonly gameVersion: string;
+  readonly configVersion: string;
+  readonly settings: Readonly<Record<string, unknown>>;
+  readonly createdAt: Date;
+}
+
+export interface MatchLifecycle {
+  readonly status: MatchStatus;
+  readonly createdAt: Date;
+  readonly startedAt: Date | null;
+  readonly endedAt: Date | null;
+}
+
+export interface MatchContext {
+  readonly identity: MatchIdentity;
+  readonly config: MatchConfigSnapshot;
+  readonly lifecycle: MatchLifecycle;
+}
+
+/**
+ * Request to create a match.
+ * The Engine resolves gameId and version from its trusted registry.
+ */
+export interface MatchCreationRequest {
+  readonly gameKey: string;
+  readonly roomId?: string | null;
+  readonly settings: Readonly<Record<string, unknown>>;
+  readonly participants: readonly ParticipantJoinRequest[];
+}
+
+--- apps\api\src\games\engine\contracts\participant.types.ts ---
+
+import {
+  ParticipantStatus,
+  ParticipantType,
+} from "./engine.types";
+
+export interface MatchParticipantIdentity {
+  participantId: string;
+  matchId: string;
+  type: ParticipantType;
+
+  userId: string | null;
+  guestId: string | null;
+
+  displayName: string;
+}
+
+export interface MatchParticipantState {
+  status: ParticipantStatus;
+  joinedAt: Date;
+  finishedAt: Date | null;
+
+  disconnectedAt: Date | null;
+  reconnectExpiresAt: Date | null;
+}
+
+export interface MatchParticipantScore {
+  finalScore: number | null;
+  placement: number | null;
+}
+
+export interface MatchParticipant {
+  identity: MatchParticipantIdentity;
+  state: MatchParticipantState;
+  score: MatchParticipantScore;
+}
+
+export type ParticipantJoinRequest =
+  | {
+      type: ParticipantType.ACCOUNT;
+      userId: string;
+      guestId?: never;
+      displayName: string;
+    }
+  | {
+      type: ParticipantType.GUEST;
+      guestId: string;
+      userId?: never;
+      displayName: string;
+    };
+
+export interface ParticipantConnectionState {
+  participantId: string;
+  connected: boolean;
+  changedAt: Date;
+}
+
+--- apps\api\src\games\engine\contracts\result.types.ts ---
+
+import { MatchOutcome, ResultSource } from "./engine.types";
+
+/**
+ * A Game Module proposes scores and placements.
+ * The Engine validates the proposal and determines outcomes.
+ */
+export interface GameParticipantResultProposal {
+  participantId: string;
+  score: number;
+  placement: number;
+  metadata?: Record<string, unknown>;
+}
+
+export interface GameResultProposal {
+  results: GameParticipantResultProposal[];
+  metadata?: Record<string, unknown>;
+}
+
+/**
+ * Round result proposed by a Game Module.
+ */
+export interface RoundParticipantResult {
+  participantId: string;
+  scoreDelta: number;
+  placement: number | null;
+  metadata?: Record<string, unknown>;
+}
+
+export interface RoundResultProposal {
+  roundId: string;
+  results: RoundParticipantResult[];
+  metadata?: Record<string, unknown>;
+}
+
+/**
+ * A validated result produced internally by the Engine.
+ */
+export interface ValidatedMatchParticipantResult {
+  participantId: string;
+  score: number;
+  placement: number;
+  outcome: MatchOutcome;
+  metadata?: Record<string, unknown>;
+}
+
+/**
+ * Internal engine command after result validation.
+ */
+export interface MatchResultSubmission {
+  matchId: string;
+  results: ValidatedMatchParticipantResult[];
+  source: ResultSource;
+  idempotencyKey: string;
+  metadata?: Record<string, unknown>;
+}
+
+/**
+ * Canonical result after successful persistence.
+ */
+export interface PersistedMatchResult {
+  matchId: string;
+  participantId: string;
+  score: number;
+  placement: number;
+  outcome: MatchOutcome;
+  recordedAt: Date;
+}
+
+/**
+ * Administrative correction request.
+ * The Engine retrieves the previous result and records
+ * both old and new values in the audit history.
+ */
+export interface ResultCorrectionRequest {
+  matchId: string;
+  reason: string;
+  requestedBy: string;
+  correctedResults: GameParticipantResultProposal[];
+}
+
+--- apps\api\src\games\engine\contracts\round.types.ts ---
+
+import { MatchRoundStatus } from "./engine.types";
+
+/**
+ * Immutable identity of a match round.
+ */
+export interface MatchRoundIdentity {
+  readonly roundId: string;
+  readonly matchId: string;
+  readonly roundNumber: number;
+}
+
+/**
+ * Server-authoritative round lifecycle.
+ */
+export interface MatchRoundLifecycle {
+  readonly status: MatchRoundStatus;
+  readonly startedAt: Date | null;
+  readonly endsAt: Date | null;
+  readonly endedAt: Date | null;
+}
+
+/**
+ * Generic round representation.
+ * Game-specific data remains inside metadata or Game Module state.
+ */
+export interface MatchRound {
+  readonly identity: MatchRoundIdentity;
+  readonly lifecycle: MatchRoundLifecycle;
+  readonly metadata: Readonly<Record<string, unknown>> | null;
+}
+
+/**
+ * Engine command to start a round.
+ */
+export interface RoundStartRequest {
+  readonly matchId: string;
+  readonly roundNumber: number;
+  readonly endsAt?: Date | null;
+  readonly metadata?: Readonly<Record<string, unknown>>;
+}
+
+/**
+ * Engine command to complete a round.
+ */
+export interface RoundCompletionRequest {
+  readonly matchId: string;
+  readonly roundId: string;
+  readonly metadata?: Readonly<Record<string, unknown>>;
+}
+
+--- apps\api\src\games\engine\contracts\timer.types.ts ---
+
+import { TimerStatus, TimerType } from "./engine.types";
+
+export interface MatchTimer {
+  timerId: string;
+  matchId: string;
+  roundId: string | null;
+  participantId: string | null;
+
+  type: TimerType;
+  status: TimerStatus;
+
+  durationMs: number;
+  startedAt: Date | null;
+  endsAt: Date | null;
+
+  pausedAt: Date | null;
+  remainingMs: number | null;
+}
+
+export interface TimerStartRequest {
+  matchId: string;
+  type: TimerType;
+  durationMs: number;
+  roundId?: string | null;
+  participantId?: string | null;
+}
+
+export interface TimerPauseRequest {
+  timerId: string;
+  matchId: string;
+}
+
+export interface TimerResumeRequest {
+  timerId: string;
+  matchId: string;
+}
+
+export interface TimerExtensionRequest {
+  timerId: string;
+  matchId: string;
+  additionalMs: number;
+}
+
+export interface TimerExpiryEvent {
+  timerId: string;
+  matchId: string;
+  roundId: string | null;
+  participantId: string | null;
+  type: TimerType;
+  expiredAt: Date;
+}
+
+===== apps/api/src/games/engine/events =====
+
+--- apps\api\src\games\engine\events\event.types.ts ---
+export enum MatchEventType {
+  MATCH_CREATED = "match.created",
+  MATCH_STARTED = "match.started",
+  MATCH_COMPLETED = "match.completed",
+  MATCH_CANCELLED = "match.cancelled",
+  MATCH_ABANDONED = "match.abandoned",
+
+  ROUND_STARTED = "round.started",
+  ROUND_ENDED = "round.ended",
+
+  PARTICIPANT_JOINED = "participant.joined",
+  PARTICIPANT_DISCONNECTED = "participant.disconnected",
+  PARTICIPANT_RECONNECTED = "participant.reconnected",
+
+  RESULT_RECORDED = "result.recorded",
+}
+
+export interface MatchEventEnvelope<TPayload = Record<string, unknown>> {
+  readonly eventId: string;
+  readonly eventVersion: number;
+  readonly aggregateVersion: number;
+  readonly occurredAt: Date;
+  readonly matchId: string;
+  readonly type: MatchEventType;
+  readonly payload: Readonly<TPayload>;
+}
+
+--- apps\api\src\games\engine\events\event-processing.types.ts ---
+export enum EventProcessingStatus {
+  PROCESSING = "PROCESSING",
+  PROCESSED = "PROCESSED",
+  FAILED = "FAILED",
+}
+
+export interface ProcessedEventRecord {
+  readonly eventId: string;
+  readonly handlerKey: string;
+  readonly status: EventProcessingStatus;
+  readonly startedAt: Date;
+  readonly completedAt: Date | null;
+  readonly attempts: number;
+  readonly lastError: string | null;
+}
+
+export interface EventProcessingClaim {
+  readonly eventId: string;
+  readonly handlerKey: string;
+  readonly claimedAt: Date;
+  readonly lockExpiresAt: Date;
+}
+
+export interface EventHandlerResult {
+  readonly eventId: string;
+  readonly handlerKey: string;
+  readonly success: boolean;
+  readonly duplicate: boolean;
+  readonly processedAt: Date | null;
+  readonly error?: string;
+}
+
+--- apps\api\src\games\engine\events\index.ts ---
+export * from "./event.types";
+export * from "./outbox.types";
+export * from "./event-processing.types";
+
+--- apps\api\src\games\engine\events\outbox.types.ts ---
+import { MatchEventEnvelope } from "./event.types";
+
+export enum OutboxStatus {
+  PENDING = "PENDING",
+  PROCESSING = "PROCESSING",
+  PROCESSED = "PROCESSED",
+  FAILED = "FAILED",
+}
+
+export interface OutboxEvent<TPayload = Record<string, unknown>> {
+  readonly id: string;
+  readonly event: MatchEventEnvelope<TPayload>;
+  readonly status: OutboxStatus;
+  readonly attempts: number;
+  readonly maxAttempts: number;
+  readonly nextAttemptAt: Date | null;
+  readonly lockedAt: Date | null;
+  readonly processedAt: Date | null;
+  readonly lastError: string | null;
+  readonly createdAt: Date;
+}
+
+export interface OutboxProcessingResult {
+  readonly eventId: string;
+  readonly success: boolean;
+  readonly processedAt: Date | null;
+  readonly error?: string;
+}
+
+export interface OutboxRetryPolicy {
+  readonly maxAttempts: number;
+  readonly initialDelayMs: number;
+  readonly maxDelayMs: number;
+  readonly backoffMultiplier: number;
+}

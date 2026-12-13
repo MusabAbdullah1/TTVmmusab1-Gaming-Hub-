@@ -33,3 +33,19 @@ Thumbs.db
 .vscode/*
 !.vscode/settings.json
 !.vscode/tasks.json
+
+# Local backups
+*.bak
+*.bak-*
+
+# TypeScript build cache
+*.tsbuildinfo
+
+# Local uploaded files
+apps/api/uploads/
+
+# Generated test output
+apps/api/test-dist/
+
+# Local PKCE backups
+*.pkce-backup

@@ -1,0 +1,892 @@
+﻿
+========================================
+FILE: .\apps\api\src\app.module.ts
+========================================
+
+
+import { Module } from "@nestjs/common";
+import { HealthController } from "./health.controller";
+import { GameGateway } from "./game.gateway";
+import { PrismaModule } from "./database/prisma.module";
+import { UsersModule } from "./users/users.module";
+import { GuestsModule } from "./guests/guests.module";
+import { RoomsModule } from "./rooms/rooms.module";
+import { GamesModule } from "./games/games.module";
+import { PermissionsModule } from "./permissions/permissions.module";
+import { RolesModule } from "./roles/roles.module";
+import { AuthModule } from "./auth/auth.module";
+
+@Module({
+  imports: [
+    PrismaModule,
+    UsersModule,
+    GuestsModule,
+    RoomsModule,
+    GamesModule,
+    PermissionsModule,
+    RolesModule,
+    AuthModule,
+  ],
+  controllers: [HealthController],
+  providers: [GameGateway],
+})
+export class AppModule {}
+
+
+========================================
+FILE: .\apps\api\src\game.gateway.ts
+========================================
+
+import {
+  ConnectedSocket, MessageBody, OnGatewayConnection, OnGatewayDisconnect,
+  SubscribeMessage, WebSocketGateway, WebSocketServer
+} from "@nestjs/websockets";
+import { Server, Socket } from "socket.io";
+
+type JoinPayload = { roomCode: string; displayName: string };
+type DrawPayload = { roomCode: string; roundId: string; points: Array<{ x: number; y: number }> };
+
+@WebSocketGateway({ cors: { origin: process.env.WEB_ORIGIN ?? "http://localhost:3000" } })
+export class GameGateway implements OnGatewayConnection, OnGatewayDisconnect {
+  @WebSocketServer() server!: Server;
+
+  handleConnection(client: Socket) {
+    client.emit("hub:connected", { socketId: client.id });
+  }
+
+  handleDisconnect(_client: Socket) {}
+
+  @SubscribeMessage("room:join")
+  joinRoom(@ConnectedSocket() client: Socket, @MessageBody() payload: JoinPayload) {
+    // TODO: validate guest session, room existence, capacity and rate limits via services.
+    const roomCode = String(payload?.roomCode ?? "").trim().toUpperCase();
+    const displayName = String(payload?.displayName ?? "").trim().slice(0, 20);
+    if (!/^[A-Z0-9]{5,8}$/.test(roomCode) || displayName.length < 2) {
+      return { ok: false, error: "Invalid room code or display name." };
+    }
+    client.join(roomCode);
+    client.data.roomCode = roomCode;
+    client.data.displayName = displayName;
+    this.server.to(roomCode).emit("room:player-joined", {
+      socketId: client.id, displayName
+    });
+    return { ok: true, roomCode, displayName };
+  }
+
+  @SubscribeMessage("game:draw")
+  draw(@ConnectedSocket() client: Socket, @MessageBody() payload: DrawPayload) {
+    // SECURITY TODO: verify player is the current drawer and round is active.
+    const roomCode = String(payload?.roomCode ?? "");
+    if (!roomCode || client.data.roomCode !== roomCode) return { ok: false };
+    const points = Array.isArray(payload?.points) ? payload.points.slice(0, 80) : [];
+    const safePoints = points.filter(p =>
+      Number.isFinite(p?.x) && Number.isFinite(p?.y) &&
+      p.x >= 0 && p.x <= 1 && p.y >= 0 && p.y <= 1
+    );
+    this.server.to(roomCode).emit("game:draw", {
+      displayName: client.data.displayName,
+      points: safePoints
+    });
+    return { ok: true };
+  }
+}
+
+
+========================================
+FILE: .\apps\api\src\games\games.module.ts
+========================================
+
+import { Module, forwardRef } from "@nestjs/common";
+
+import { RoomsModule } from "../rooms/rooms.module";
+import { GuestsModule } from "../guests/guests.module";
+import { GameEngineService } from "./engine/game-engine.service";
+
+@Module({
+  imports: [
+    forwardRef(() => RoomsModule),
+    GuestsModule,
+  ],
+  providers: [GameEngineService],
+  exports: [GameEngineService],
+})
+export class GamesModule {}
+
+========================================
+FILE: .\apps\api\src\games\engine\game-engine.service.ts
+========================================
+
+
+import {
+  Injectable,
+  NotFoundException,
+  BadRequestException,
+  ForbiddenException,
+} from "@nestjs/common";
+
+import { PrismaService } from "../../database/prisma.service";
+import { PlayerIdentity } from "../../platform/players/player-identity.service";
+
+@Injectable()
+export class GameEngineService {
+  constructor(
+    private readonly prisma: PrismaService,
+  ) {}
+
+  async validateRoomForStart(
+    roomCode: string,
+  ): Promise<{ success: true }> {
+    const room = await this.prisma.gameRoom.findUnique({
+      where: {
+        code: roomCode.toUpperCase(),
+      },
+      include: {
+        players: true,
+        game: true,
+      },
+    });
+
+    if (!room) {
+      throw new NotFoundException("ط§ظ„ط؛ط±ظپط© ط؛ظٹط± ظ…ظˆط¬ظˆط¯ط©");
+    }
+
+    if (room.status !== "LOBBY") {
+      throw new BadRequestException("ط§ظ„ط؛ط±ظپط© ظ„ظٹط³طھ ظپظٹ ط­ط§ظ„ط© ط§ظ†طھط¸ط§ط±");
+    }
+
+    if (!room.game.enabled) {
+      throw new BadRequestException("ظ‡ط°ظ‡ ط§ظ„ظ„ط¹ط¨ط© ط؛ظٹط± ظ…طھط§ط­ط©");
+    }
+
+    if (room.players.length < 2) {
+      throw new BadRequestException("ظٹط¬ط¨ ظˆط¬ظˆط¯ ظ„ط§ط¹ط¨ظٹظ† ط¹ظ„ظ‰ ط§ظ„ط£ظ‚ظ„");
+    }
+
+    if (room.players.some((player) => !player.isReady)) {
+      throw new BadRequestException("ظٹط¬ط¨ ط£ظ† ظٹظƒظˆظ† ط¬ظ…ظٹط¹ ط§ظ„ظ„ط§ط¹ط¨ظٹظ† ط¬ط§ظ‡ط²ظٹظ†");
+    }
+
+    return {
+      success: true,
+    };
+  }
+
+  async validateHost(
+    identity: PlayerIdentity,
+    roomCode: string,
+  ): Promise<{ success: true; roomId: string; hostPlayerId: string }> {
+    const room = await this.prisma.gameRoom.findUnique({
+      where: {
+        code: roomCode.toUpperCase(),
+      },
+      include: {
+        players: true,
+      },
+    });
+
+    if (!room) {
+      throw new NotFoundException("ط§ظ„ط؛ط±ظپط© ط؛ظٹط± ظ…ظˆط¬ظˆط¯ط©");
+    }
+
+    const host = room.players.find((player) =>
+      identity.type === "ACCOUNT"
+        ? player.userId === identity.userId
+        : player.guestId === identity.guestId,
+    );
+
+    if (!host || room.hostPlayerId !== host.id) {
+      throw new ForbiddenException("ظ‡ط°ظ‡ ط§ظ„طµظ„ط§ط­ظٹط© ظ„ظ…ط³ط¤ظˆظ„ ط§ظ„ط؛ط±ظپط© ظپظ‚ط·");
+    }
+
+    return {
+      success: true,
+      roomId: room.id,
+      hostPlayerId: host.id,
+    };
+  }
+
+  async startGame(roomCode: string) {
+    return this.prisma.$transaction(async (tx) => {
+      const room = await tx.gameRoom.findUnique({
+        where: {
+          code: roomCode.toUpperCase(),
+        },
+        include: {
+          players: true,
+          game: true,
+          rounds: true,
+        },
+      });
+
+      if (!room) {
+        throw new NotFoundException("ط§ظ„ط؛ط±ظپط© ط؛ظٹط± ظ…ظˆط¬ظˆط¯ط©");
+      }
+
+      if (room.status !== "LOBBY") {
+        throw new BadRequestException("ط§ظ„ط؛ط±ظپط© ظ„ظٹط³طھ ظپظٹ ط­ط§ظ„ط© ط§ظ†طھط¸ط§ط±");
+      }
+
+      if (!room.game.enabled) {
+        throw new BadRequestException("ظ‡ط°ظ‡ ط§ظ„ظ„ط¹ط¨ط© ط؛ظٹط± ظ…طھط§ط­ط©");
+      }
+
+      if (room.players.length < 2) {
+        throw new BadRequestException("ظٹط¬ط¨ ظˆط¬ظˆط¯ ظ„ط§ط¹ط¨ظٹظ† ط¹ظ„ظ‰ ط§ظ„ط£ظ‚ظ„");
+      }
+
+      if (room.players.some((player) => !player.isReady)) {
+        throw new BadRequestException("ظٹط¬ط¨ ط£ظ† ظٹظƒظˆظ† ط¬ظ…ظٹط¹ ط§ظ„ظ„ط§ط¹ط¨ظٹظ† ط¬ط§ظ‡ط²ظٹظ†");
+      }
+
+      const drawer =
+        room.players[Math.floor(Math.random() * room.players.length)];
+
+      const round = await tx.gameRound.create({
+        data: {
+          roomId: room.id,
+          roundNumber: 1,
+          phase: "DRAWING",
+          drawerPlayerId: drawer.id,
+          startedAt: new Date(),
+        },
+      });
+
+      await tx.gameRoom.update({
+        where: {
+          id: room.id,
+        },
+        data: {
+          status: "PLAYING",
+        },
+      });
+
+      return {
+        success: true,
+        roomId: room.id,
+        roundId: round.id,
+        roundNumber: round.roundNumber,
+        phase: round.phase,
+        drawerPlayerId: drawer.id,
+      };
+    });
+  }
+}
+
+
+========================================
+FILE: .\apps\api\src\rooms\rooms.module.ts
+========================================
+
+import { Module, forwardRef } from "@nestjs/common";
+
+import { GuestsModule } from "../guests/guests.module";
+import { GamesModule } from "../games/games.module";
+import { PlayerIdentityModule } from "../platform/players/player-identity.module";
+import { RoomsService } from "./rooms.service";
+import { RoomsController } from "./rooms.controller";
+
+@Module({
+  imports: [
+    GuestsModule,
+    PlayerIdentityModule,
+    forwardRef(() => GamesModule),
+  ],
+  controllers: [RoomsController],
+  providers: [RoomsService],
+  exports: [RoomsService],
+})
+export class RoomsModule {}
+
+
+========================================
+FILE: .\apps\api\src\rooms\rooms.controller.ts
+========================================
+
+
+import {
+  Controller,
+  Post,
+  Get,
+  Body,
+  Req,
+  Param,
+} from "@nestjs/common";
+import { Request } from "express";
+
+import { RoomsService } from "./rooms.service";
+import { CreateRoomDto } from "./dto/create-room.dto";
+import { GameEngineService } from "../games/engine/game-engine.service";
+import { PlayerIdentityService } from "../platform/players/player-identity.service";
+
+@Controller("rooms")
+export class RoomsController {
+  constructor(
+    private readonly roomsService: RoomsService,
+    private readonly gameEngineService: GameEngineService,
+    private readonly playerIdentityService: PlayerIdentityService,
+  ) {}
+
+  @Post()
+  async createRoom(
+    @Body() data: CreateRoomDto,
+    @Req() request: Request,
+  ): Promise<{ success: boolean; room: unknown }> {
+    const identity = await this.playerIdentityService.resolve(request);
+    return this.roomsService.createRoom(identity, data);
+  }
+
+  @Get(":code")
+  async getRoom(
+    @Param("code") code: string,
+  ): Promise<{ success: boolean; room: unknown }> {
+    return this.roomsService.getRoom(code);
+  }
+
+  @Get(":code/me")
+  async getMyRoomPlayer(
+    @Param("code") code: string,
+    @Req() request: Request,
+  ) {
+    const identity = await this.playerIdentityService.resolve(request);
+    return this.roomsService.getMyRoomPlayer(identity, code);
+  }
+
+  @Post(":code/join")
+  async joinRoom(
+    @Param("code") code: string,
+    @Req() request: Request,
+  ): Promise<{ success: boolean; player: unknown }> {
+    const identity = await this.playerIdentityService.resolve(request);
+    return this.roomsService.joinRoom(identity, code);
+  }
+
+  @Post(":code/leave")
+  async leaveRoom(
+    @Param("code") code: string,
+    @Req() request: Request,
+  ) {
+    const identity = await this.playerIdentityService.resolve(request);
+    return this.roomsService.leaveRoom(identity, code);
+  }
+
+  @Post(":code/kick/:playerId")
+  async kickPlayer(
+    @Param("code") code: string,
+    @Param("playerId") playerId: string,
+    @Req() request: Request,
+  ) {
+    const identity = await this.playerIdentityService.resolve(request);
+    return this.roomsService.kickPlayer(identity, code, playerId);
+  }
+
+  @Post(":code/ready")
+  async toggleReady(
+    @Param("code") code: string,
+    @Req() request: Request,
+  ) {
+    const identity = await this.playerIdentityService.resolve(request);
+    return this.roomsService.toggleReady(identity, code);
+  }
+
+  @Post(":code/start")
+  async startGame(
+    @Param("code") code: string,
+    @Req() request: Request,
+  ) {
+    const identity = await this.playerIdentityService.resolve(request);
+
+    await this.gameEngineService.validateHost(identity, code);
+
+    return this.gameEngineService.startGame(code);
+  }
+}
+
+
+========================================
+FILE: .\apps\api\src\rooms\rooms.service.ts
+========================================
+
+
+import {
+  Injectable,
+  NotFoundException,
+  ForbiddenException,
+  BadRequestException,
+} from "@nestjs/common";
+import { Prisma } from "@hub/database";
+import { PrismaService } from "../database/prisma.service";
+import { CreateRoomDto } from "./dto/create-room.dto";
+import { PlayerIdentity } from "../platform/players/player-identity.service";
+import { randomBytes } from "node:crypto";
+
+@Injectable()
+export class RoomsService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  private generateRoomCode(): string {
+    return randomBytes(4).toString("hex").toUpperCase();
+  }
+
+  private matchesIdentity(
+    player: { userId: string | null; guestId: string | null },
+    identity: PlayerIdentity,
+  ): boolean {
+    return identity.type === "ACCOUNT"
+      ? player.userId === identity.userId
+      : player.guestId === identity.guestId;
+  }
+
+  async getMyRoomPlayer(identity: PlayerIdentity, code: string) {
+    const room = await this.prisma.gameRoom.findUnique({
+      where: { code: code.toUpperCase() },
+      include: { players: true },
+    });
+
+    if (!room) {
+      throw new NotFoundException("ط§ظ„ط؛ط±ظپط© ط؛ظٹط± ظ…ظˆط¬ظˆط¯ط©");
+    }
+
+    const player = room.players.find((item) =>
+      this.matchesIdentity(item, identity),
+    );
+
+    if (!player) {
+      throw new ForbiddenException("ط£ظ†طھ ظ„ط³طھ ط¹ط¶ظˆط§ظ‹ ظپظٹ ظ‡ط°ظ‡ ط§ظ„ط؛ط±ظپط©");
+    }
+
+    return {
+      success: true,
+      player,
+      isHost: room.hostPlayerId === player.id,
+    };
+  }
+
+  async leaveRoom(identity: PlayerIdentity, code: string) {
+    return this.prisma.$transaction(async (tx) => {
+      const room = await tx.gameRoom.findUnique({
+        where: { code: code.toUpperCase() },
+        include: {
+          players: { orderBy: { joinedAt: "asc" } },
+        },
+      });
+
+      if (!room) {
+        throw new NotFoundException("ط§ظ„ط؛ط±ظپط© ط؛ظٹط± ظ…ظˆط¬ظˆط¯ط©");
+      }
+
+      const player = room.players.find((item) =>
+        this.matchesIdentity(item, identity),
+      );
+
+      if (!player) {
+        throw new ForbiddenException("ط£ظ†طھ ظ„ط³طھ ط¹ط¶ظˆط§ظ‹ ظپظٹ ظ‡ط°ظ‡ ط§ظ„ط؛ط±ظپط©");
+      }
+
+      const remainingPlayers = room.players.filter(
+        (item) => item.id !== player.id,
+      );
+
+      if (remainingPlayers.length === 0) {
+        await tx.gameRoom.update({
+          where: { id: room.id },
+          data: {
+            status: "CLOSED",
+            closedAt: new Date(),
+            hostPlayerId: null,
+          },
+        });
+      } else if (room.hostPlayerId === player.id) {
+        await tx.gameRoom.update({
+          where: { id: room.id },
+          data: { hostPlayerId: remainingPlayers[0].id },
+        });
+      }
+
+      await tx.roomPlayer.delete({
+        where: { id: player.id },
+      });
+
+      return {
+        success: true,
+        message: "طھظ…طھ ظ…ط؛ط§ط¯ط±ط© ط§ظ„ط؛ط±ظپط©",
+      };
+    });
+  }
+
+  async kickPlayer(
+    identity: PlayerIdentity,
+    code: string,
+    playerId: string,
+  ) {
+    return this.prisma.$transaction(async (tx) => {
+      const room = await tx.gameRoom.findUnique({
+        where: { code: code.toUpperCase() },
+        include: {
+          players: { orderBy: { joinedAt: "asc" } },
+        },
+      });
+
+      if (!room) {
+        throw new NotFoundException("ط§ظ„ط؛ط±ظپط© ط؛ظٹط± ظ…ظˆط¬ظˆط¯ط©");
+      }
+
+      const host = room.players.find((player) =>
+        this.matchesIdentity(player, identity),
+      );
+
+      if (!host || room.hostPlayerId !== host.id) {
+        throw new ForbiddenException("ظ‡ط°ظ‡ ط§ظ„طµظ„ط§ط­ظٹط© ظ„ظ…ط³ط¤ظˆظ„ ط§ظ„ط؛ط±ظپط© ظپظ‚ط·");
+      }
+
+      if (playerId === host.id) {
+        throw new BadRequestException("ظ„ط§ ظٹظ…ظƒظ†ظƒ ط·ط±ط¯ ظ†ظپط³ظƒ");
+      }
+
+      const target = room.players.find(
+        (player) => player.id === playerId,
+      );
+
+      if (!target) {
+        throw new NotFoundException("ط§ظ„ظ„ط§ط¹ط¨ ط؛ظٹط± ظ…ظˆط¬ظˆط¯ ظپظٹ ط§ظ„ط؛ط±ظپط©");
+      }
+
+      await tx.roomPlayer.delete({
+        where: { id: target.id },
+      });
+
+      return {
+        success: true,
+        message: "طھظ… ط·ط±ط¯ ط§ظ„ظ„ط§ط¹ط¨ ظ…ظ† ط§ظ„ط؛ط±ظپط©",
+      };
+    });
+  }
+
+  async toggleReady(identity: PlayerIdentity, code: string) {
+    return this.prisma.$transaction(async (tx) => {
+      const room = await tx.gameRoom.findUnique({
+        where: { code: code.toUpperCase() },
+        include: { players: true },
+      });
+
+      if (!room) {
+        throw new NotFoundException("ط§ظ„ط؛ط±ظپط© ط؛ظٹط± ظ…ظˆط¬ظˆط¯ط©");
+      }
+
+      if (room.status !== "LOBBY") {
+        throw new BadRequestException("ظ„ط§ ظٹظ…ظƒظ† طھط؛ظٹظٹط± ط§ظ„ط¬ط§ظ‡ط²ظٹط© ط§ظ„ط¢ظ†");
+      }
+
+      const player = room.players.find((item) =>
+        this.matchesIdentity(item, identity),
+      );
+
+      if (!player) {
+        throw new ForbiddenException("ط£ظ†طھ ظ„ط³طھ ط¹ط¶ظˆط§ظ‹ ظپظٹ ظ‡ط°ظ‡ ط§ظ„ط؛ط±ظپط©");
+      }
+
+      const updatedPlayer = await tx.roomPlayer.update({
+        where: { id: player.id },
+        data: { isReady: !player.isReady },
+      });
+
+      return {
+        success: true,
+        player: updatedPlayer,
+      };
+    });
+  }
+
+  async createRoom(
+    identity: PlayerIdentity,
+    data: CreateRoomDto,
+  ): Promise<{ success: boolean; room: unknown }> {
+    const game = await this.prisma.game.findUnique({
+      where: { id: data.gameId },
+      select: {
+        id: true,
+        enabled: true,
+      },
+    });
+
+    if (!game || !game.enabled) {
+      throw new NotFoundException("ط§ظ„ظ„ط¹ط¨ط© ط؛ظٹط± ظ…ظˆط¬ظˆط¯ط© ط£ظˆ ط؛ظٹط± ظ…ظپط¹ظ‘ظ„ط©");
+    }
+
+    if (data.maxPlayers < 2 || data.maxPlayers > 12) {
+      throw new BadRequestException("ط¹ط¯ط¯ ط§ظ„ظ„ط§ط¹ط¨ظٹظ† ظٹط¬ط¨ ط£ظ† ظٹظƒظˆظ† ط¨ظٹظ† 2 ظˆ12");
+    }
+
+    const roomCode = this.generateRoomCode();
+
+    const room = await this.prisma.$transaction(async (tx) => {
+      const createdRoom = await tx.gameRoom.create({
+        data: {
+          code: roomCode,
+          gameId: game.id,
+          maxPlayers: data.maxPlayers,
+          ...(data.settings !== undefined
+            ? { settings: data.settings as Prisma.InputJsonValue }
+            : {}),
+        },
+      });
+
+      const hostPlayer = await tx.roomPlayer.create({
+        data: {
+          roomId: createdRoom.id,
+          ...(identity.type === "ACCOUNT"
+            ? { userId: identity.userId }
+            : { guestId: identity.guestId }),
+          displayName: identity.displayName,
+        },
+      });
+
+      return tx.gameRoom.update({
+        where: { id: createdRoom.id },
+        data: { hostPlayerId: hostPlayer.id },
+        include: {
+          game: true,
+          players: true,
+          hostPlayer: true,
+        },
+      });
+    });
+
+    return {
+      success: true,
+      room,
+    };
+  }
+
+  async getRoom(
+    code: string,
+  ): Promise<{ success: boolean; room: unknown }> {
+    const room = await this.prisma.gameRoom.findUnique({
+      where: { code: code.toUpperCase() },
+      select: {
+        id: true,
+        code: true,
+        status: true,
+        maxPlayers: true,
+        createdAt: true,
+        game: {
+          select: {
+            id: true,
+            key: true,
+            name: true,
+          },
+        },
+        hostPlayerId: true,
+        players: {
+          orderBy: { joinedAt: "asc" },
+          select: {
+            id: true,
+            displayName: true,
+            isConnected: true,
+            isReady: true,
+            joinedAt: true,
+          },
+        },
+        rounds: {
+          orderBy: { roundNumber: "desc" },
+          take: 1,
+          select: {
+            id: true,
+            roundNumber: true,
+            phase: true,
+            drawerPlayerId: true,
+            startedAt: true,
+            endsAt: true,
+            endedAt: true,
+          },
+        },
+      },
+    });
+
+    if (!room) {
+      throw new NotFoundException("ط§ظ„ط؛ط±ظپط© ط؛ظٹط± ظ…ظˆط¬ظˆط¯ط©");
+    }
+
+    return {
+      success: true,
+      room,
+    };
+  }
+
+  async joinRoom(
+    identity: PlayerIdentity,
+    code: string,
+  ): Promise<{ success: boolean; player: unknown }> {
+    return this.prisma.$transaction(async (tx) => {
+      const room = await tx.gameRoom.findUnique({
+        where: { code: code.toUpperCase() },
+        include: { players: true },
+      });
+
+      if (!room) {
+        throw new NotFoundException("ط§ظ„ط؛ط±ظپط© ط؛ظٹط± ظ…ظˆط¬ظˆط¯ط©");
+      }
+
+      if (room.status !== "LOBBY") {
+        throw new BadRequestException("ط§ظ„ط؛ط±ظپط© ظ„ط§ طھط³طھظ‚ط¨ظ„ ظ„ط§ط¹ط¨ظٹظ† ط­ط§ظ„ظٹظ‹ط§");
+      }
+
+      const existingPlayer = room.players.find((player) =>
+        this.matchesIdentity(player, identity),
+      );
+
+      if (existingPlayer) {
+        return {
+          success: true,
+          player: existingPlayer,
+        };
+      }
+
+      if (room.players.length >= room.maxPlayers) {
+        throw new BadRequestException("ط§ظ„ط؛ط±ظپط© ظ…ظƒطھظ…ظ„ط©");
+      }
+
+      const player = await tx.roomPlayer.create({
+        data: {
+          roomId: room.id,
+          ...(identity.type === "ACCOUNT"
+            ? { userId: identity.userId }
+            : { guestId: identity.guestId }),
+          displayName: identity.displayName,
+        },
+        select: {
+          id: true,
+          displayName: true,
+          isConnected: true,
+          joinedAt: true,
+        },
+      });
+
+      return {
+        success: true,
+        player,
+      };
+    });
+  }
+}
+
+
+========================================
+FILE: .\apps\api\src\platform\players\player-identity.module.ts
+========================================
+
+import { Module } from "@nestjs/common";
+
+import { AuthModule } from "../../auth/auth.module";
+import { GuestsModule } from "../../guests/guests.module";
+import { PlayerIdentityService } from "./player-identity.service";
+
+@Module({
+  imports: [AuthModule, GuestsModule],
+  providers: [PlayerIdentityService],
+  exports: [PlayerIdentityService],
+})
+export class PlayerIdentityModule {}
+
+
+========================================
+FILE: .\apps\api\src\platform\players\player-identity.service.ts
+========================================
+
+import { Injectable, UnauthorizedException } from "@nestjs/common";
+import { Request } from "express";
+
+import { AuthService } from "../../auth/auth.service";
+import { GuestsService } from "../../guests/guests.service";
+
+export type PlayerIdentity =
+  | {
+      type: "ACCOUNT";
+      userId: string;
+      guestId: null;
+      displayName: string;
+    }
+  | {
+      type: "GUEST";
+      userId: null;
+      guestId: string;
+      displayName: string;
+    };
+
+@Injectable()
+export class PlayerIdentityService {
+  constructor(
+    private readonly authService: AuthService,
+    private readonly guestsService: GuestsService,
+  ) {}
+
+  private getCookie(
+    cookieHeader: string | undefined,
+    name: string,
+  ): string | null {
+    if (!cookieHeader) {
+      return null;
+    }
+
+    const prefix = `${name}=`;
+
+    const cookie = cookieHeader
+      .split(";")
+      .map((item) => item.trim())
+      .find((item) => item.startsWith(prefix));
+
+    if (!cookie) {
+      return null;
+    }
+
+    const value = cookie.slice(prefix.length);
+
+    try {
+      return decodeURIComponent(value);
+    } catch {
+      return value;
+    }
+  }
+
+  async resolve(request: Request): Promise<PlayerIdentity> {
+    const cookieHeader = request.headers.cookie;
+
+    const authToken = this.getCookie(cookieHeader, "auth_session");
+
+    // الحساب المسجل له الأولوية دائمًا.
+    if (authToken) {
+      try {
+        const result = await this.authService.getCurrentUser(authToken);
+
+        return {
+          type: "ACCOUNT",
+          userId: result.user.id,
+          guestId: null,
+          displayName: result.user.displayName,
+        };
+      } catch (error) {
+        // ننتقل للضيف فقط إذا كانت جلسة الحساب غير صالحة.
+        if (!(error instanceof UnauthorizedException)) {
+          throw error;
+        }
+      }
+    }
+
+    const guestToken = this.getCookie(cookieHeader, "guest_session");
+
+    if (guestToken) {
+      const guest = await this.guestsService.findGuestByToken(guestToken);
+
+      if (guest) {
+        return {
+          type: "GUEST",
+          userId: null,
+          guestId: guest.id,
+          displayName: guest.displayName,
+        };
+      }
+    }
+
+    throw new UnauthorizedException("Player session not found or expired");
+  }
+}
+

@@ -1,0 +1,32 @@
+﻿enum GamePhase {
+  LOBBY
+  DRAWING
+  ROUND_RESULT
+  FINISHED
+}
+
+----------------------------------------
+
+enum ChatSource {
+  WEBSITE
+  TWITCH
+  SYSTEM
+}
+
+----------------------------------------
+
+model Guess {
+  id         String   @id @default(cuid())
+  roundId    String
+  playerId   String
+  normalized String
+  isCorrect  Boolean  @default(false)
+  createdAt  DateTime @default(now())
+
+  round GameRound @relation(fields: [roundId], references: [id], onDelete: Cascade)
+
+  @@index([roundId, playerId])
+}
+
+----------------------------------------
+
