@@ -1,4 +1,4 @@
-﻿import {
+import {
   ReconnectExpiryPolicy,
   TimerType,
 } from "./engine.types";
@@ -176,6 +176,14 @@ export interface GameModule {
     context: GameModuleContext,
     roundId: string,
   ): Promise<GameModuleRoundCompletionProposal>;
+
+  /**
+   * Validates whether an in-progress round can be skipped.
+   */
+  validateRoundSkip(
+    context: GameModuleContext,
+    roundId: string,
+  ): Promise<GameModuleValidation>;
 
   /**
    * Proposes the game-state update when a round is skipped.
