@@ -1,4 +1,4 @@
-﻿export enum MatchEventType {
+export enum MatchEventType {
   MATCH_CREATED = "match.created",
   MATCH_STARTED = "match.started",
   MATCH_COMPLETED = "match.completed",
@@ -7,6 +7,7 @@
 
   ROUND_STARTED = "round.started",
   ROUND_ENDED = "round.ended",
+  ROUND_SKIPPED = "round.skipped",
 
   PARTICIPANT_JOINED = "participant.joined",
   PARTICIPANT_DISCONNECTED = "participant.disconnected",

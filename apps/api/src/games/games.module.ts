@@ -12,6 +12,7 @@ import { MatchCreationService } from "./engine/match-creation.service";
 import { StartMatchService } from "./engine/start-match.service";
 import { StartRoundService } from "./engine/start-round.service";
 import { CompleteRoundService } from "./engine/complete-round.service";
+import { SkipRoundService } from "./engine/skip-round.service";
 import { CompleteMatchService } from "./engine/complete-match.service";
 import { CancelMatchService } from "./engine/cancel-match.service";
 import { AbandonMatchService } from "./engine/abandon-match.service";
@@ -62,6 +63,7 @@ import {
     StartMatchService,
     StartRoundService,
     CompleteRoundService,
+    SkipRoundService,
     CompleteMatchService,
     CancelMatchService,
     AbandonMatchService,
@@ -86,6 +88,7 @@ import {
     StartMatchService,
     StartRoundService,
     CompleteRoundService,
+    SkipRoundService,
     CompleteMatchService,
     CancelMatchService,
     AbandonMatchService,
