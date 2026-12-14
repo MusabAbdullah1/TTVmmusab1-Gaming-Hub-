@@ -4,12 +4,16 @@ import {
   NotFoundException,
   ForbiddenException,
   BadRequestException,
+  ConflictException,
 } from "@nestjs/common";
 import { Prisma } from "@hub/database";
 import { PrismaService } from "../database/prisma.service";
 import { CreateRoomDto } from "./dto/create-room.dto";
 import { PlayerIdentity } from "../platform/players/player-identity.service";
 import { AbandonMatchService } from "../games/engine/abandon-match.service";
+import { StartRoundService } from "../games/engine/start-round.service";
+import { CompleteRoundService } from "../games/engine/complete-round.service";
+import { SkipRoundService } from "../games/engine/skip-round.service";
 import { MatchStatus } from "../games/engine/contracts";
 import { randomBytes } from "node:crypto";
 
@@ -18,6 +22,9 @@ export class RoomsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly abandonMatchService: AbandonMatchService,
+    private readonly startRoundService: StartRoundService,
+    private readonly completeRoundService: CompleteRoundService,
+    private readonly skipRoundService: SkipRoundService,
   ) {}
 
   private generateRoomCode(): string {
@@ -365,6 +372,99 @@ export class RoomsService {
         player,
       };
     });
+  }
+
+
+  private async findSingleActiveMatchId(code: string): Promise<string> {
+    const normalizedCode = code.trim().toUpperCase();
+
+    if (!normalizedCode) {
+      throw new BadRequestException("Room code is required.");
+    }
+
+    const room = await this.prisma.gameRoom.findUnique({
+      where: { code: normalizedCode },
+      select: { id: true },
+    });
+
+    if (!room) {
+      throw new NotFoundException("Room not found.");
+    }
+
+    const matches = await this.prisma.gameMatch.findMany({
+      where: {
+        roomId: room.id,
+        status: {
+          in: [MatchStatus.CREATED, MatchStatus.IN_PROGRESS],
+        },
+      },
+      select: { id: true },
+      orderBy: { createdAt: "desc" },
+      take: 2,
+    });
+
+    if (matches.length === 0) {
+      throw new NotFoundException(
+        "No active match exists for this room.",
+      );
+    }
+
+    if (matches.length > 1) {
+      throw new ConflictException(
+        "Multiple active matches exist for this room.",
+      );
+    }
+
+    return matches[0].id;
+  }
+
+  async startActiveRound(
+    identity: PlayerIdentity,
+    code: string,
+    commandId: string,
+  ) {
+    const matchId = await this.findSingleActiveMatchId(code);
+    const result = await this.startRoundService.start(
+      identity,
+      matchId,
+      commandId,
+    );
+
+    return { success: true, result };
+  }
+
+  async completeActiveRound(
+    identity: PlayerIdentity,
+    code: string,
+    roundId: string,
+    commandId: string,
+  ) {
+    const matchId = await this.findSingleActiveMatchId(code);
+    const result = await this.completeRoundService.complete(
+      identity,
+      matchId,
+      roundId,
+      commandId,
+    );
+
+    return { success: true, result };
+  }
+
+  async skipActiveRound(
+    identity: PlayerIdentity,
+    code: string,
+    roundId: string,
+    commandId: string,
+  ) {
+    const matchId = await this.findSingleActiveMatchId(code);
+    const result = await this.skipRoundService.skip(
+      identity,
+      matchId,
+      roundId,
+      commandId,
+    );
+
+    return { success: true, result };
   }
 
   async abandonActiveMatch(
