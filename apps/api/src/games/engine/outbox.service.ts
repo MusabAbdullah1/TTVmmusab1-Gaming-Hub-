@@ -1,4 +1,6 @@
-﻿
+
+import { isDeepStrictEqual } from "node:util";
+
 import {
   ConflictException,
   Injectable,
@@ -57,7 +59,7 @@ export class OutboxService {
       created.matchId === event.matchId &&
       created.type === event.type &&
       created.occurredAt.getTime() === event.occurredAt.getTime() &&
-      JSON.stringify(created.payload) === JSON.stringify(event.payload);
+      isDeepStrictEqual(created.payload, event.payload);
 
     if (!sameEvent) {
       throw new ConflictException(

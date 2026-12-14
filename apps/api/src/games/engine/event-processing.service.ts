@@ -1,4 +1,4 @@
-﻿import {
+import {
   ConflictException,
   Injectable,
 } from "@nestjs/common";
@@ -46,12 +46,14 @@ export class EventProcessingService {
     this.validateLockDuration(lockDurationMs);
     this.validateMaxAttempts(maxAttempts);
 
+    const recordId = randomUUID();
     const claimToken = randomUUID();
 
     const rows = await this.prisma.$queryRaw<
       ProcessingClaimRow[]
     >`
       INSERT INTO "ProcessedEvent" (
+        "id",
         "eventId",
         "handlerKey",
         "status",
@@ -61,6 +63,7 @@ export class EventProcessingService {
         "attempts"
       )
       VALUES (
+        ${recordId},
         ${eventId},
         ${handlerKey},
         'PROCESSING'::"EventProcessingStatus",
