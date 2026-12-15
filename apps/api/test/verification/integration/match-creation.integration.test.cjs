@@ -366,6 +366,7 @@ test("rejects creation when an active match already exists", async () => {
   await withMatchFixture(async ({
     prisma,
     service,
+    roomId,
     roomCode,
     userId,
     commandId,
@@ -377,6 +378,6 @@ test("rejects creation when an active match already exists", async () => {
     );
 
     assert.ok(await prisma.gameMatch.findUnique({ where: { id: existingMatchId } }));
-    assert.equal(await prisma.gameMatch.count({ where: { roomId: { not: null } } }), 1);
+    assert.equal(await prisma.gameMatch.count({ where: { roomId } }), 1);
   }, { activeMatch: "IN_PROGRESS" });
 });
