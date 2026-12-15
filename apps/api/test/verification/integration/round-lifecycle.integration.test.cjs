@@ -13,6 +13,8 @@ const { CompleteRoundService } = require("../../../test-dist/src/games/engine/co
 const { SkipRoundService } = require("../../../test-dist/src/games/engine/skip-round.service");
 const { RoundResultService } = require("../../../test-dist/src/games/engine/round-result.service");
 const { MatchEventType } = require("../../../test-dist/src/games/engine/events/event.types");
+const { EventProcessingService } = require("../../../test-dist/src/games/engine/event-processing.service");
+const { TimerExpiredEventHandler } = require("../../../test-dist/src/games/engine/events/timer-expired-event.handler");
 
 async function withRoundFixture(callback) {
   await withPrisma(async (prisma) => {
@@ -173,6 +175,17 @@ async function withRoundFixture(callback) {
             metadata: { source: "round-lifecycle-test" },
           },
         }),
+        handleTimerExpiry: async (_context, expiry) => ({
+          gameState: { activeRound: 1, completed: true, expiredTimer: expiry.timerId },
+          roundResult: {
+            roundId: expiry.roundId,
+            results: [
+              { participantId: hostParticipantId, scoreDelta: 25, placement: 1 },
+              { participantId: guestParticipantId, scoreDelta: 10, placement: 2 },
+            ],
+            metadata: { source: "timer-expiry-test" },
+          },
+        }),
         validateRoundSkip: async () => ({ valid: true }),
         handleRoundSkip: async () => ({
           gameState: { activeRound: 1, skipped: true },
@@ -208,6 +221,9 @@ async function withRoundFixture(callback) {
         service,
         completeService,
         skipService,
+        registry,
+        outboxService,
+        roundResultService,
         matchId,
         commandId,
         completeCommandId,
@@ -217,6 +233,7 @@ async function withRoundFixture(callback) {
         guestParticipantId,
       });
     } finally {
+
       await prisma.matchTimerEvent.deleteMany({
         where: { matchId },
       });
@@ -591,5 +608,116 @@ test("SkipRound skips the active round, cancels timers, and is idempotent", asyn
       }),
       1,
     );
+  });
+});
+
+test("TimerExpiredEventHandler completes an expired round once and marks the event processed", async () => {
+  await withRoundFixture(async (fixture) => {
+    const {
+      prisma, service, registry, outboxService, roundResultService,
+      matchId, commandId, userId, hostParticipantId, guestParticipantId,
+    } = fixture;
+
+    const identity = {
+      type: "ACCOUNT", userId, guestId: null,
+      displayName: "Verification Round Host",
+    };
+    const started = await service.start(identity, matchId, commandId);
+    assert.equal(started.status, "COMPLETED");
+    assert.equal(started.duplicate, false);
+
+    const { roundId, timerId } = started.result;
+    const timer = await prisma.matchTimer.findUniqueOrThrow({ where: { timerId } });
+    assert.ok(timer.endsAt);
+    const expiredAt = timer.endsAt;
+    const eventId = `verification-timer-expired-${randomUUID()}`;
+    const handlerKey = "engine.timer-expired.v1";
+
+    await prisma.matchTimer.update({
+      where: { timerId },
+      data: { status: "COMPLETED" },
+    });
+
+    await prisma.outboxEvent.create({
+      data: {
+        eventId, eventVersion: 1, aggregateVersion: 1,
+        occurredAt: expiredAt, matchId,
+        type: MatchEventType.TIMER_EXPIRED,
+        payload: {
+          timerId, matchId, roundId, participantId: null,
+          type: "ROUND_TIMER", expiredAt: expiredAt.toISOString(),
+        },
+      },
+    });
+
+    const eventProcessingService = new EventProcessingService(prisma);
+    const handler = new TimerExpiredEventHandler(
+      prisma, registry, outboxService, eventProcessingService, {}, {}, roundResultService,
+    );
+    const claimResult = await eventProcessingService.claim(eventId, handlerKey);
+    assert.equal(claimResult.status, "CLAIMED");
+
+    const event = {
+      eventId, eventVersion: 1, aggregateVersion: 1,
+      occurredAt: expiredAt, matchId, type: MatchEventType.TIMER_EXPIRED,
+      payload: {
+        timerId, matchId, roundId, participantId: null,
+        type: "ROUND_TIMER", expiredAt: expiredAt.toISOString(),
+      },
+    };
+    await handler.handle(event, { claim: claimResult.claim });
+
+    const round = await prisma.matchRound.findUniqueOrThrow({ where: { id: roundId } });
+    assert.equal(round.status, "COMPLETED");
+    assert.ok(round.endedAt);
+    assert.equal(round.endsAt, null);
+
+    const results = await prisma.matchRoundResult.findMany({
+      where: { roundId }, orderBy: { placement: "asc" },
+    });
+    assert.equal(results.length, 2);
+    assert.equal(results[0].participantId, hostParticipantId);
+    assert.equal(results[0].scoreDelta, 25);
+    assert.equal(results[0].placement, 1);
+    assert.equal(results[0].isWinner, true);
+    assert.equal(results[1].participantId, guestParticipantId);
+    assert.equal(results[1].scoreDelta, 10);
+    assert.equal(results[1].placement, 2);
+    assert.equal(results[1].isWinner, false);
+
+    const participants = await prisma.matchParticipant.findMany({ where: { matchId } });
+    assert.equal(participants.find((p) => p.id === hostParticipantId).finalScore, 25);
+    assert.equal(participants.find((p) => p.id === guestParticipantId).finalScore, 10);
+
+    const match = await prisma.gameMatch.findUniqueOrThrow({ where: { id: matchId } });
+    assert.equal(match.aggregateVersion, 2);
+    assert.deepEqual(match.gameState, {
+      activeRound: 1, completed: true, expiredTimer: timerId,
+    });
+
+    const completedTimer = await prisma.matchTimer.findUniqueOrThrow({ where: { timerId } });
+    assert.equal(completedTimer.status, "COMPLETED");
+
+    const endedEvents = await prisma.outboxEvent.findMany({
+      where: { matchId, type: MatchEventType.ROUND_ENDED },
+    });
+    assert.equal(endedEvents.length, 1);
+    assert.equal(endedEvents[0].status, "PENDING");
+    assert.equal(endedEvents[0].aggregateVersion, 2);
+    assert.equal(endedEvents[0].payload.roundId, roundId);
+
+    const processedEvent = await prisma.processedEvent.findUniqueOrThrow({
+      where: { eventId_handlerKey: { eventId, handlerKey } },
+    });
+    assert.equal(processedEvent.status, "PROCESSED");
+    assert.ok(processedEvent.completedAt);
+    assert.equal(processedEvent.lockExpiresAt, null);
+
+    const secondClaim = await eventProcessingService.claim(eventId, handlerKey);
+    assert.equal(secondClaim.status, "ALREADY_PROCESSED");
+    assert.equal(await prisma.matchRoundResult.count({ where: { roundId } }), 2);
+    assert.equal(await prisma.outboxEvent.count({
+      where: { matchId, type: MatchEventType.ROUND_ENDED },
+    }), 1);
   });
 });
