@@ -778,65 +778,77 @@ if (provider === "TIKTOK") {
     };
   }
 
-async unlinkIdentity(
-  userId: string,
-  provider: OAuthProvider,
-) {
-  const [user, identities] = await Promise.all([
-    this.prisma.user.findUnique({
-      where: { id: userId },
-      select: {
-        emailVerifiedAt: true,
-      },
-    }),
-    this.prisma.authIdentity.findMany({
-      where: { userId },
-      select: {
-        id: true,
-        provider: true,
-        passwordHash: true,
-      },
-    }),
-  ]);
+  async unlinkIdentity(
+    userId: string,
+    provider: OAuthProvider,
+  ) {
+    return this.prisma.$transaction(async (tx) => {
+      const lockedUsers = await tx.$queryRaw<Array<{ id: string }>>`
+        SELECT "id"
+        FROM "User"
+        WHERE "id" = ${userId}
+        FOR UPDATE
+      `;
 
-  if (!user) {
-    throw new UnauthorizedException();
+      if (!lockedUsers.length) {
+        throw new UnauthorizedException();
+      }
+
+      const user = await tx.user.findUnique({
+        where: { id: userId },
+        select: {
+          emailVerifiedAt: true,
+        },
+      });
+
+      const identities = await tx.authIdentity.findMany({
+        where: { userId },
+        select: {
+          id: true,
+          provider: true,
+          passwordHash: true,
+        },
+      });
+
+      if (!user) {
+        throw new UnauthorizedException();
+      }
+
+      const target = identities.find(
+        (identity) => identity.provider === provider,
+      );
+
+      if (!target) {
+        throw new BadRequestException(
+          "This account is not linked",
+        );
+      }
+
+      const hasEmailLogin =
+        Boolean(user.emailVerifiedAt) &&
+        identities.some(
+          (identity) =>
+            identity.provider === "EMAIL" &&
+            Boolean(identity.passwordHash),
+        );
+
+      const otherSocialLogins = identities.filter(
+        (identity) =>
+          identity.provider !== "EMAIL" &&
+          identity.provider !== provider,
+      );
+
+      if (!hasEmailLogin && !otherSocialLogins.length) {
+        throw new BadRequestException(
+          "You cannot unlink your last sign-in method",
+        );
+      }
+
+      await tx.authIdentity.delete({
+        where: { id: target.id },
+      });
+
+      return { success: true };
+    });
   }
-
-  const target = identities.find(
-    (identity) => identity.provider === provider,
-  );
-
-  if (!target) {
-    throw new BadRequestException(
-      "This account is not linked",
-    );
-  }
-
-  const hasEmailLogin =
-    Boolean(user.emailVerifiedAt) &&
-    identities.some(
-      (identity) =>
-        identity.provider === "EMAIL" &&
-        Boolean(identity.passwordHash),
-    );
-
-  const otherSocialLogins = identities.filter(
-    (identity) =>
-      identity.provider !== "EMAIL" &&
-      identity.provider !== provider,
-  );
-
-  if (!hasEmailLogin && !otherSocialLogins.length) {
-    throw new BadRequestException(
-      "You cannot unlink your last sign-in method",
-    );
-  }
-
-  await this.prisma.authIdentity.delete({
-    where: { id: target.id },
-  });
-
-  return { success: true };
-}
 }
