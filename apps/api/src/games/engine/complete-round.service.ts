@@ -1,10 +1,5 @@
-import {
-  BadRequestException,
-  ConflictException,
-  ForbiddenException,
-  Injectable,
-  NotFoundException,
-} from "@nestjs/common";
+import { BadRequestException, ConflictException, Injectable, HttpStatus } from "@nestjs/common";
+import { ApiMessageException } from "../../common/i18n/api-message.exception";
 
 import { Prisma } from "@hub/database";
 import { randomUUID } from "node:crypto";
@@ -48,7 +43,7 @@ function assertValidIdentity(identity: PlayerIdentity): void {
     typeof identity.displayName !== "string" ||
     !identity.displayName.trim()
   ) {
-    throw new BadRequestException("Invalid player identity.");
+    throw new ApiMessageException("INVALID_PLAYER_IDENTITY", HttpStatus.BAD_REQUEST);
   }
 
   if (identity.type === "ACCOUNT") {
@@ -57,7 +52,7 @@ function assertValidIdentity(identity: PlayerIdentity): void {
       !identity.userId.trim() ||
       identity.guestId !== null
     ) {
-      throw new BadRequestException("Invalid account identity.");
+      throw new ApiMessageException("INVALID_ACCOUNT_IDENTITY", HttpStatus.BAD_REQUEST);
     }
 
     return;
@@ -69,13 +64,13 @@ function assertValidIdentity(identity: PlayerIdentity): void {
       !identity.guestId.trim() ||
       identity.userId !== null
     ) {
-      throw new BadRequestException("Invalid guest identity.");
+      throw new ApiMessageException("INVALID_GUEST_IDENTITY", HttpStatus.BAD_REQUEST);
     }
 
     return;
   }
 
-  throw new BadRequestException("Unsupported player identity type.");
+  throw new ApiMessageException("UNSUPPORTED_PLAYER_IDENTITY_TYPE", HttpStatus.BAD_REQUEST);
 }
 
 function normalizeJson(value: unknown, fieldName: string): unknown {
@@ -116,9 +111,7 @@ export class CompleteRoundService {
 
     assertValidIdentity(identity);
     if (!matchId?.trim() || !roundId?.trim()) {
-      throw new BadRequestException(
-        "Match ID and round ID are required.",
-      );
+      throw new ApiMessageException("MATCH_AND_ROUND_IDS_REQUIRED", HttpStatus.BAD_REQUEST);
     }
 
     const command: EngineCommand<CompleteRoundPayload> = {
@@ -147,13 +140,11 @@ export class CompleteRoundService {
         });
 
         if (!matchReference) {
-          throw new NotFoundException("Match not found.");
+          throw new ApiMessageException("MATCH_NOT_FOUND", HttpStatus.NOT_FOUND);
         }
 
         if (!matchReference.roomId) {
-          throw new BadRequestException(
-            "Match has no room associated with it.",
-          );
+          throw new ApiMessageException("MATCH_HAS_NO_ROOM", HttpStatus.BAD_REQUEST);
         }
 
         const lockedRooms = await tx.$queryRaw<Array<{ id: string }>>`
@@ -164,7 +155,7 @@ export class CompleteRoundService {
         `;
 
         if (lockedRooms.length !== 1) {
-          throw new NotFoundException("Room not found.");
+          throw new ApiMessageException("ROOM_NOT_FOUND", HttpStatus.NOT_FOUND);
         }
 
         const lockedMatches = await tx.$queryRaw<Array<{ id: string }>>`
@@ -175,7 +166,7 @@ export class CompleteRoundService {
         `;
 
         if (lockedMatches.length !== 1) {
-          throw new NotFoundException("Match not found.");
+          throw new ApiMessageException("MATCH_NOT_FOUND", HttpStatus.NOT_FOUND);
         }
 
         const match = await tx.gameMatch.findUnique({
@@ -195,7 +186,7 @@ export class CompleteRoundService {
         });
 
         if (!match) {
-          throw new NotFoundException("Match not found.");
+          throw new ApiMessageException("MATCH_NOT_FOUND", HttpStatus.NOT_FOUND);
         }
 
         if (match.roomId !== matchReference.roomId) {
@@ -205,15 +196,11 @@ export class CompleteRoundService {
         }
 
         if (match.status !== MatchStatus.IN_PROGRESS) {
-          throw new ConflictException(
-            "Only an IN_PROGRESS match can complete a round.",
-          );
+          throw new ApiMessageException("MATCH_NOT_IN_PROGRESS_FOR_ROUND_COMPLETION", HttpStatus.CONFLICT);
         }
 
         if (!match.room) {
-          throw new BadRequestException(
-            "Match has no room associated with it.",
-          );
+          throw new ApiMessageException("MATCH_HAS_NO_ROOM", HttpStatus.BAD_REQUEST);
         }
 
         const host = match.room.players.find((player) =>
@@ -223,9 +210,7 @@ export class CompleteRoundService {
         );
 
         if (!host || match.room.hostPlayerId !== host.id) {
-          throw new ForbiddenException(
-            "Only the room host can complete a round.",
-          );
+          throw new ApiMessageException("ONLY_ROOM_HOST_CAN_COMPLETE_ROUND", HttpStatus.FORBIDDEN);
         }
 
         const round = match.rounds.find(
@@ -233,9 +218,7 @@ export class CompleteRoundService {
         );
 
         if (!round) {
-          throw new NotFoundException(
-            "Round not found in this match.",
-          );
+          throw new ApiMessageException("ROUND_NOT_FOUND", HttpStatus.NOT_FOUND);
         }
 
         const activeRounds = match.rounds.filter(
@@ -246,15 +229,11 @@ export class CompleteRoundService {
           activeRounds.length !== 1 ||
           activeRounds[0].id !== round.id
         ) {
-          throw new ConflictException(
-            "The match must have exactly one active round to complete.",
-          );
+          throw new ApiMessageException("MATCH_ACTIVE_ROUND_COUNT_INVALID", HttpStatus.CONFLICT);
         }
 
         if (round.status !== MatchRoundStatus.IN_PROGRESS) {
-          throw new ConflictException(
-            "Only an IN_PROGRESS round can be completed.",
-          );
+          throw new ApiMessageException("ROUND_NOT_IN_PROGRESS_FOR_COMPLETION", HttpStatus.CONFLICT);
         }
 
         const gameModule = this.moduleRegistry.get(
@@ -269,18 +248,14 @@ export class CompleteRoundService {
           manifest.version !== match.gameVersion ||
           manifest.configVersion !== match.configVersion
         ) {
-          throw new ConflictException(
-            "Game module version does not match the match snapshot.",
-          );
+          throw new ApiMessageException("GAME_MODULE_VERSION_MISMATCH", HttpStatus.CONFLICT);
         }
 
         const settings =
           match.config === null ? {} : match.config;
 
         if (!isJsonObject(settings)) {
-          throw new BadRequestException(
-            "Match configuration must be a JSON object.",
-          );
+          throw new ApiMessageException("MATCH_CONFIGURATION_INVALID", HttpStatus.BAD_REQUEST);
         }
 
         const context = GameModuleContextFactory.create(
@@ -295,11 +270,13 @@ export class CompleteRoundService {
           );
 
         if (!validation.valid) {
-          throw new BadRequestException({
-            message:
-              validation.reason ?? "Round cannot be completed.",
-            code: validation.code ?? "ROUND_COMPLETION_REJECTED",
-          });
+          if (validation.reason !== null && validation.reason !== undefined) {
+            throw new BadRequestException({
+              message: validation.reason,
+              code: validation.code ?? "ROUND_COMPLETION_REJECTED",
+            });
+          }
+          throw new ApiMessageException("ROUND_COMPLETION_REJECTED", HttpStatus.BAD_REQUEST, validation.code ?? "ROUND_COMPLETION_REJECTED");
         }
 
         const proposal = await gameModule.completeRound(
@@ -313,9 +290,7 @@ export class CompleteRoundService {
           !("gameState" in proposal) ||
           !("roundResult" in proposal)
         ) {
-          throw new BadRequestException(
-            "Game module returned an invalid round completion proposal.",
-          );
+          throw new ApiMessageException("ROUND_COMPLETION_PROPOSAL_INVALID", HttpStatus.BAD_REQUEST);
         }
 
         const normalizedState = normalizeJson(
@@ -353,9 +328,7 @@ export class CompleteRoundService {
         });
 
         if (matchUpdate.count !== 1) {
-          throw new ConflictException(
-            "Match was changed by another operation. Retry with a new command ID.",
-          );
+          throw new ApiMessageException("MATCH_CHANGED_RETRY_COMMAND", HttpStatus.CONFLICT);
         }
 
         await this.outboxService.enqueue(tx, {

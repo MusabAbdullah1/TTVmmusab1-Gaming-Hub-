@@ -3,8 +3,10 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
-  NotFoundException,
+  HttpStatus,
 } from "@nestjs/common";
+
+import { ApiMessageException } from "../../common/i18n/api-message.exception";
 
 import { Prisma } from "@hub/database";
 import { randomUUID } from "node:crypto";
@@ -110,9 +112,7 @@ function validateScore(score: number): void {
     score < -2_147_483_648 ||
     score > 2_147_483_647
   ) {
-    throw new BadRequestException(
-      "Every participant score must be a valid 32-bit integer.",
-    );
+    throw new ApiMessageException("MATCH_PARTICIPANT_SCORE_INVALID", HttpStatus.BAD_REQUEST);
   }
 }
 
@@ -122,9 +122,7 @@ function validatePlacement(placement: number): void {
     placement < 1 ||
     placement > 2_147_483_647
   ) {
-    throw new BadRequestException(
-      "Every placement must be a positive 32-bit integer.",
-    );
+    throw new ApiMessageException("MATCH_PARTICIPANT_PLACEMENT_INVALID", HttpStatus.BAD_REQUEST);
   }
 }
 
@@ -137,9 +135,7 @@ function validateAndNormalizeResults(
     !Array.isArray(proposal.results) ||
     proposal.results.length !== participantIds.length
   ) {
-    throw new BadRequestException(
-      "Game results must contain exactly one result for every match participant.",
-    );
+    throw new ApiMessageException("MATCH_RESULTS_COUNT_INVALID", HttpStatus.BAD_REQUEST);
   }
 
   const expectedIds = new Set(participantIds);
@@ -151,18 +147,14 @@ function validateAndNormalizeResults(
       typeof result.participantId !== "string" ||
       !result.participantId.trim()
     ) {
-      throw new BadRequestException(
-        "Every result must reference a valid participant.",
-      );
+      throw new ApiMessageException("MATCH_RESULT_PARTICIPANT_INVALID", HttpStatus.BAD_REQUEST);
     }
 
     if (
       !expectedIds.has(result.participantId) ||
       receivedIds.has(result.participantId)
     ) {
-      throw new BadRequestException(
-        "Results contain an unknown or duplicated participant.",
-      );
+      throw new ApiMessageException("MATCH_RESULT_PARTICIPANT_DUPLICATED", HttpStatus.BAD_REQUEST);
     }
 
     receivedIds.add(result.participantId);
@@ -182,9 +174,7 @@ function validateAndNormalizeResults(
   });
 
   if (receivedIds.size !== expectedIds.size) {
-    throw new BadRequestException(
-      "Results are missing one or more match participants.",
-    );
+    throw new ApiMessageException("MATCH_RESULTS_PARTICIPANTS_MISSING", HttpStatus.BAD_REQUEST);
   }
 
   const placements = Array.from(
@@ -193,9 +183,7 @@ function validateAndNormalizeResults(
 
   for (let index = 0; index < placements.length; index += 1) {
     if (placements[index] !== index + 1) {
-      throw new BadRequestException(
-        "Placements must use dense ranking starting at 1.",
-      );
+      throw new ApiMessageException("MATCH_PLACEMENTS_DENSE_RANKING_REQUIRED", HttpStatus.BAD_REQUEST);
     }
   }
 
@@ -229,11 +217,11 @@ export class CompleteMatchService {
     commandId: string,
   ) {
     if (!matchId?.trim()) {
-      throw new BadRequestException("Match ID is required.");
+      throw new ApiMessageException("MATCH_ID_REQUIRED", HttpStatus.BAD_REQUEST);
     }
 
     if (!commandId?.trim()) {
-      throw new BadRequestException("Command ID is required.");
+      throw new ApiMessageException("COMMAND_ID_REQUIRED", HttpStatus.BAD_REQUEST);
     }
 
     const command: EngineCommand<CompleteMatchPayload> = {
@@ -275,25 +263,19 @@ export class CompleteMatchService {
         });
 
         if (!match) {
-          throw new NotFoundException("Match not found.");
+          throw new ApiMessageException("MATCH_NOT_FOUND", HttpStatus.NOT_FOUND);
         }
 
         if (match.status !== MatchStatus.IN_PROGRESS) {
-          throw new ConflictException(
-            "Only an IN_PROGRESS match can be completed.",
-          );
+          throw new ApiMessageException("MATCH_NOT_IN_PROGRESS_FOR_COMPLETION", HttpStatus.CONFLICT);
         }
 
         if (match.participants.length === 0) {
-          throw new BadRequestException(
-            "A match must have participants before completion.",
-          );
+          throw new ApiMessageException("MATCH_REQUIRES_PARTICIPANTS", HttpStatus.BAD_REQUEST);
         }
 
         if (!match.game.enabled) {
-          throw new ConflictException(
-            "The game's module is disabled.",
-          );
+          throw new ApiMessageException("GAME_MODULE_DISABLED", HttpStatus.CONFLICT);
         }
 
         const gameModule = this.moduleRegistry.get(
@@ -308,18 +290,14 @@ export class CompleteMatchService {
           manifest.version !== match.gameVersion ||
           manifest.configVersion !== match.configVersion
         ) {
-          throw new ConflictException(
-            "Game module version does not match the match snapshot.",
-          );
+          throw new ApiMessageException("GAME_MODULE_VERSION_MISMATCH", HttpStatus.CONFLICT);
         }
 
         if (
           match.participants.length < manifest.minPlayers ||
           match.participants.length > manifest.maxPlayers
         ) {
-          throw new BadRequestException(
-            "Participant count does not match game requirements.",
-          );
+          throw new ApiMessageException("PARTICIPANT_COUNT_GAME_REQUIREMENTS", HttpStatus.BAD_REQUEST);
         }
 
         const settings =
@@ -328,9 +306,7 @@ export class CompleteMatchService {
             : match.config;
 
         if (!isJsonObject(settings)) {
-          throw new BadRequestException(
-            "Match configuration must be a JSON object.",
-          );
+          throw new ApiMessageException("MATCH_CONFIGURATION_INVALID", HttpStatus.BAD_REQUEST);
         }
 
         const context = GameModuleContextFactory.create(
@@ -369,15 +345,11 @@ export class CompleteMatchService {
     completedAt = new Date(),
   ) {
     if (match.status !== MatchStatus.IN_PROGRESS) {
-      throw new ConflictException(
-        "Only an IN_PROGRESS match can be completed.",
-      );
+      throw new ApiMessageException("MATCH_NOT_IN_PROGRESS_FOR_COMPLETION", HttpStatus.CONFLICT);
     }
 
     if (match.participants.length === 0) {
-      throw new BadRequestException(
-        "A match must have participants before completion.",
-      );
+      throw new ApiMessageException("MATCH_REQUIRES_PARTICIPANTS", HttpStatus.BAD_REQUEST);
     }
 
     const normalizedResults = validateAndNormalizeResults(
@@ -492,9 +464,7 @@ export class CompleteMatchService {
     });
 
     if (matchUpdate.count !== 1) {
-      throw new ConflictException(
-        "Match was changed by another operation. Retry with a new command ID.",
-      );
+      throw new ApiMessageException("MATCH_CHANGED_RETRY_COMMAND", HttpStatus.CONFLICT);
     }
 
     await this.outboxService.enqueue(tx, {

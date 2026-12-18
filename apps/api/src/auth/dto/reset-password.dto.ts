@@ -15,9 +15,6 @@ export class ResetPasswordDto {
   @IsString()
   @MinLength(10)
   @MaxLength(128)
-  @Matches(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).+$/, {
-    message:
-      "Password must contain uppercase, lowercase, and a number",
-  })
+  @Matches(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).+$/, { context: { translationKey: "matchesPassword" } })
   password!: string;
 }

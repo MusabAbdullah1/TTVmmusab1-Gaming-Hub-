@@ -1,8 +1,9 @@
-﻿import { Injectable, UnauthorizedException } from "@nestjs/common";
+import { Injectable, UnauthorizedException, HttpStatus } from "@nestjs/common";
 import { Request } from "express";
 
 import { AuthService } from "../../auth/auth.service";
 import { GuestsService } from "../../guests/guests.service";
+import { ApiMessageException } from "../../common/i18n/api-message.exception";
 
 export type PlayerIdentity =
   | {
@@ -92,6 +93,6 @@ export class PlayerIdentityService {
       }
     }
 
-    throw new UnauthorizedException("Player session not found or expired");
+    throw new ApiMessageException("PLAYER_SESSION_NOT_FOUND_OR_EXPIRED", HttpStatus.UNAUTHORIZED);
   }
 }

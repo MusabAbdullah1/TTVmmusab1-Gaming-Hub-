@@ -1,0 +1,590 @@
+{
+  "Common": {
+    "home": "الرئيسية",
+    "games": "الألعاب",
+    "store": "المتجر",
+    "profile": "الملف الشخصي",
+    "login": "تسجيل الدخول",
+    "register": "إنشاء حساب",
+    "logout": "تسجيل الخروج",
+    "guest": "زائر",
+    "loading": "جارٍ التحميل...",
+    "switchToArabic": "التبديل إلى العربية",
+    "switchToEnglish": "التبديل إلى الإنجليزية"
+  },
+  "MatchHistory": {
+    "title": "سجل المباريات",
+    "description": "تابع نتائج وتفاصيل مبارياتك",
+    "outcomes": {
+      "all": "الكل",
+      "win": "فوز",
+      "loss": "خسارة",
+      "draw": "تعادل",
+      "cancelled": "ملغاة",
+      "incomplete": "غير مكتملة"
+    },
+    "filters": {
+      "result": "النتيجة",
+      "order": "الترتيب",
+      "newest": "الأحدث أولاً",
+      "oldest": "الأقدم أولاً"
+    },
+    "errors": {
+      "load": "تعذر تحميل سجل المباريات.",
+      "loadMore": "تعذر تحميل المزيد من المباريات.",
+      "generic": "حدث خطأ أثناء تحميل السجل.",
+      "genericMore": "حدث خطأ أثناء التحميل."
+    },
+    "actions": {
+      "retry": "إعادة المحاولة",
+      "loading": "جارٍ التحميل...",
+      "loadMore": "تحميل المزيد",
+      "close": "إغلاق"
+    },
+    "empty": {
+      "title": "لا توجد مباريات لعرضها",
+      "description": "ستظهر مبارياتك هنا بعد تسجيلها بحسابك."
+    },
+    "points": "النقاط",
+    "details": "تفاصيل المباراة",
+    "placement": "المركز",
+    "matchDate": "تاريخ المباراة",
+    "participants": "المشاركون",
+    "result": "النتيجة",
+    "participantStatus": {
+      "ACTIVE": "نشط",
+      "COMPLETED": "مكتملة",
+      "WITHDRAWN": "انسحب",
+      "DISCONNECTED": "انقطع الاتصال",
+      "CANCELLED": "ملغاة"
+    }
+  },
+  "GameStatistics": {
+    "title": "تفاصيل اللعبة",
+    "description": "تفاصيل أدائك ونتائجك في اللعبة",
+    "errors": {
+      "load": "تعذر تحميل تفاصيل إحصائيات اللعبة.",
+      "generic": "حدث خطأ أثناء تحميل تفاصيل اللعبة."
+    },
+    "actions": {
+      "retry": "إعادة المحاولة",
+      "refreshing": "جارٍ تحديث البيانات...",
+      "close": "إغلاق"
+    },
+    "empty": {
+      "noStatistics": "لا توجد إحصائيات لهذه اللعبة في الفترة المحددة",
+      "noTimeline": "لا توجد بيانات كافية لعرض تطور نسبة الفوز.",
+      "noRecentMatches": "لا توجد مباريات حديثة لهذه اللعبة."
+    },
+    "stats": {
+      "totalMatches": "إجمالي المباريات",
+      "wins": "الانتصارات",
+      "winRate": "نسبة الفوز",
+      "bestScore": "أفضل نتيجة"
+    },
+    "outcomes": {
+      "win": "فوز",
+      "loss": "خسارة",
+      "draw": "تعادل"
+    },
+    "charts": {
+      "resultsDistribution": "توزيع النتائج",
+      "resultsComparison": "مقارنة النتائج",
+      "matches": "المباريات",
+      "winRateTimeline": "تطور نسبة الفوز",
+      "timelineDescription": "النسبة التراكمية بعد كل مباراة مكتملة",
+      "matchNumber": "المباراة",
+      "winRate": "نسبة الفوز"
+    },
+    "recentMatches": {
+      "title": "آخر خمس مباريات",
+      "countLabel": "مباريات",
+      "result": "النتيجة",
+      "placement": "المركز"
+    }
+  },
+  "StatisticsCharts": {
+    "title": "تحليل الأداء",
+    "description": "الرسوم البيانية وتطور نتائجك",
+    "errors": {
+      "generic": "حدث خطأ أثناء تحميل الرسوم.",
+      "load": "تعذر تحميل تحليل الأداء."
+    },
+    "actions": {
+      "retry": "إعادة المحاولة",
+      "refreshing": "يتم تحديث الرسوم..."
+    },
+    "empty": {
+      "title": "لا توجد نتائج كافية للتحليل",
+      "description": "ستظهر الرسوم بعد إكمال مباريات مسجلة بحسابك.",
+      "timeline": "لا توجد بيانات كافية لعرض تطور نسبة الفوز."
+    },
+    "outcomes": {
+      "wins": "الفوز",
+      "draw": "تعادل",
+      "losses": "الخسارة",
+      "win": "فوز",
+      "draws": "التعادل",
+      "loss": "خسارة"
+    },
+    "charts": {
+      "distributionDescription": "نسبة الفوز والخسارة والتعادل",
+      "matchNumber": "رقم المباراة",
+      "winRate": "نسبة الفوز",
+      "resultsComparison": "مقارنة النتائج",
+      "resultsDistribution": "توزيع نتائج المباريات",
+      "match": "المباراة",
+      "timelineDescription": "النسبة التراكمية بعد كل مباراة مكتملة",
+      "comparisonDescription": "عدد المباريات في كل نتيجة",
+      "matches": "المباريات",
+      "winRateTimeline": "تطور نسبة الفوز"
+    }
+  },
+  "StatisticsDashboard": {
+    "games": {
+      "loading": "جارٍ التحميل...",
+      "title": "إحصائيات الألعاب",
+      "description": "الألعاب التي شاركت فيها ضمن الفترة المحددة.",
+      "emptyTitle": "لا توجد مباريات مسجلة",
+      "emptyDescription": "ستظهر إحصائيات ألعابك هنا بعد إكمال مبارياتك بحسابك."
+    },
+    "header": {
+      "eyebrow": "ملف اللاعب",
+      "title": "الإحصائيات",
+      "description": "ملخص أدائك ونتائجك في الألعاب.",
+      "retry": "إعادة المحاولة",
+      "periodLabel": "الفترة الزمنية للإحصائيات"
+    },
+    "errors": {
+      "summary": "تعذر تحميل الملخص الإحصائي.",
+      "games": "تعذر تحميل إحصائيات الألعاب.",
+      "generic": "حدث خطأ أثناء تحميل الإحصائيات."
+    },
+    "summary": {
+      "firstPlace": "المركز الأول منفردًا",
+      "loading": "جارٍ التحميل...",
+      "winRate": "نسبة الفوز",
+      "losses": "الخسائر",
+      "pointsBalance": "رصيد النقاط",
+      "wins": "الانتصارات",
+      "draws": "التعادلات",
+      "currentBalance": "الرصيد الحالي",
+      "completedMatches": "المباريات المكتملة",
+      "totalMatches": "إجمالي المباريات",
+      "title": "ملخص الأداء"
+    },
+    "gameCard": {
+      "winRate": "نسبة الفوز",
+      "details": "عرض التفاصيل",
+      "bestScore": "أفضل نتيجة:",
+      "losses": "خسارة",
+      "wins": "فوز",
+      "matches": "مباراة",
+      "draws": "تعادل"
+    },
+    "periods": {
+      "90d": "آخر 90 يومًا",
+      "all": "كل الفترات",
+      "7d": "آخر 7 أيام",
+      "30d": "آخر 30 يومًا"
+    }
+  },
+  "Profile": {
+    "descriptions": {
+      "privacy": "تحكم بخصوصية ملفك ومعلوماتك.",
+      "achievements": "استعرض إنجازاتك وشارك نجاحاتك.",
+      "default": "أدر حسابك في Gaming Hub.",
+      "profile": "أدر ملفك الشخصي وحدّث صورتك ومعلوماتك.",
+      "friends": "أدر قائمة أصدقائك وطلبات الصداقة.",
+      "activity": "راجع سجل مبارياتك وأنشطتك في المنصة.",
+      "accounts": "ربط وإدارة حساباتك الخارجية.",
+      "statistics": "تابع إحصائياتك وتقدمك في الألعاب.",
+      "settings": "أدر إعدادات حسابك وتفضيلاتك."
+    },
+    "sections": {
+      "profile": "الملف الشخصي",
+      "privacy": "الخصوصية",
+      "achievements": "الإنجازات",
+      "overview": "نظرة عامة",
+      "friends": "الأصدقاء",
+      "activity": "النشاط",
+      "accounts": "الحسابات المرتبطة",
+      "statistics": "الإحصائيات",
+      "settings": "الإعدادات"
+    },
+    "placeholder": {
+      "ready": "القسم جاهز للتطوير"
+    },
+    "navigation": {
+      "accountManagement": "إدارة الحساب",
+      "expandMenu": "توسيع القائمة",
+      "accountCenter": "مركز الحساب",
+      "backToGames": "العودة للألعاب",
+      "member": "عضو",
+      "closeMenu": "إغلاق القائمة",
+      "home": "الرئيسية",
+      "collapseMenu": "طي القائمة"
+    },
+    "overview": {
+      "description": "أدر هويتك وحساباتك، وتابع نشاطك وتجربتك في المنصة من مكان واحد.",
+      "quickAccessDescription": "اختر القسم الذي تريد العمل عليه.",
+      "registeredPlayer": "لاعب مسجل",
+      "eyebrow": "GAMING HUB / ACCOUNT",
+      "accountInformation": "معلومات الحساب",
+      "playerProfile": "ملف اللاعب",
+      "editProfile": "تعديل الملف الشخصي",
+      "welcome": "مرحباً بك",
+      "quickAccess": "إدارة حسابك",
+      "title": "مركز حسابك"
+    },
+    "account": {
+      "loadFailed": "تعذر تحميل الحساب",
+      "loading": "جاري التحميل...",
+      "displayName": "الاسم الظاهر",
+      "notAvailable": "غير متوفر",
+      "email": "البريد الإلكتروني",
+      "loginAgain": "تأكد من تسجيل الدخول ثم أعد تحميل الصفحة.",
+      "loadProfile": "جاري تحميل بيانات الحساب...",
+      "username": "اسم المستخدم",
+      "notSet": "غير محدد",
+      "memberFallback": "حساب اللاعب"
+    }
+  },
+  "Home": {
+    "navigation": {
+      "home": "الرئيسية",
+      "games": "الألعاب",
+      "store": "المتجر",
+      "profile": "الملف الشخصي",
+      "logout": "تسجيل الخروج",
+      "login": "تسجيل الدخول",
+      "register": "إنشاء حساب"
+    },
+    "hero": {
+      "welcome": "مرحباً بك في Gaming Hub",
+      "description": "اكتشف ألعابًا جديدة، تحدَّ أصدقاءك، واصنع لحظات لا تُنسى. عالمك للألعاب الجماعية يبدأ بخطوة واحدة.",
+      "actions": {
+        "explore": "اكتشف الألعاب",
+        "join": "انضم الآن"
+      },
+      "badge": "عالمك للألعاب",
+      "welcomeLoading": "مرحباً بك في عالم الألعاب",
+      "welcomeUser": "أهلاً {name}",
+      "welcomeGuest": "اللعب يبدأ من هنا",
+      "tagline": "اكتشف. العب. نافس.",
+      "guestDescription": "يمكنك البدء كضيف دون الحاجة إلى إنشاء حساب.",
+      "createAccount": "إنشاء حساب"
+    },
+    "games": {
+      "title": "اكتشف الألعاب",
+      "description": "اختر لعبتك المفضلة واستعد للتحدي.",
+      "available": "متاحة",
+      "comingSoon": "قريباً",
+      "eyebrow": "اكتشف والعب",
+      "all": "جميع الألعاب",
+      "playNow": "العب الآن",
+      "unavailable": "ستكون متاحة قريباً"
+    },
+    "account": {
+      "guest": "زائر",
+      "loading": "جارٍ تحميل الحساب..."
+    },
+    "sections": {
+      "featured": "الألعاب المميزة",
+      "community": "المجتمع"
+    },
+    "showcase": {
+      "badge": "العب بطريقتك",
+      "description": "اكتشف عالمًا من المتعة والتحديات",
+      "ready": "مستعد للتحدي؟",
+      "prompt": "اختر لعبتك وابدأ الآن",
+      "ariaPlay": "ابدأ اللعب"
+    },
+    "gameList": {
+      "drawGuess": {
+        "name": "ارسم وخمّن",
+        "description": "أطلق إبداعك وارسم الكلمات، ودع أصدقاءك يحاولون اكتشافها."
+      },
+      "quizBattle": {
+        "name": "تحدي المعلومات",
+        "description": "اختبر معلوماتك ونافس أصدقاءك في جولات مليئة بالتحدي."
+      },
+      "snakeArena": {
+        "name": "ساحة الثعبان",
+        "description": "اجمع النقاط وطوّر مهاراتك ونافس اللاعبين."
+      }
+    },
+    "messages": {
+      "logoutError": "تعذر تسجيل الخروج",
+      "logoutAlert": "تعذر تسجيل الخروج، حاول مرة أخرى."
+    },
+    "footer": {
+      "tagline": "مساحة تجمعنا على اللعب والمنافسة"
+    }
+  },
+  "Login": {
+    "eyebrow": "أهلاً بعودتك",
+    "title": "تسجيل الدخول",
+    "description": "سجّل دخولك وعد إلى أصدقائك وألعابك.",
+    "email": "البريد الإلكتروني",
+    "password": "كلمة المرور",
+    "forgotPassword": "نسيت كلمة المرور؟",
+    "passwordPlaceholder": "أدخل كلمة المرور",
+    "orEmail": "أو سجّل بالبريد الإلكتروني",
+    "submit": "تسجيل الدخول",
+    "loading": "جارٍ تسجيل الدخول...",
+    "socialLoading": "جارٍ التحويل...",
+    "noAccount": "ما عندك حساب؟",
+    "createAccount": "أنشئ حسابًا جديدًا",
+    "loginError": "تعذر تسجيل الدخول، تحقق من بياناتك.",
+    "socialError": "تعذر بدء تسجيل الدخول الاجتماعي.",
+    "unexpectedError": "حدث خطأ غير متوقع."
+  },
+  "Register": {
+    "eyebrow": "انضم إلى المجتمع",
+    "title": "إنشاء حساب",
+    "description": "أنشئ حسابك وابدأ اللعب مع مجتمعك.",
+    "orEmail": "أو أنشئ حسابًا بالبريد الإلكتروني",
+    "displayName": "اسم اللاعب",
+    "displayNamePlaceholder": "اسمك داخل المنصة",
+    "username": "اسم المستخدم",
+    "usernameRules": "من 3 إلى 20 حرفًا، أحرف إنجليزية صغيرة أو أرقام أو شرطة سفلية، ويبدأ بحرف.",
+    "email": "البريد الإلكتروني",
+    "password": "كلمة المرور",
+    "passwordPlaceholder": "10 أحرف على الأقل",
+    "passwordRules": "يجب أن تحتوي على حرف كبير وحرف صغير ورقم.",
+    "submit": "إنشاء الحساب",
+    "loading": "جارٍ إنشاء الحساب...",
+    "socialLoading": "جارٍ التحويل...",
+    "success": "تم إنشاء الحساب بنجاح. تحقق من بريدك الإلكتروني واضغط على رابط التأكيد لتفعيل حسابك.",
+    "socialError": "تعذر بدء التسجيل الاجتماعي.",
+    "unexpectedError": "حدث خطأ غير متوقع.",
+    "hasAccount": "عندك حساب بالفعل؟",
+    "login": "تسجيل الدخول"
+  },
+  "ForgotPassword": {
+    "eyebrow": "استعادة الحساب",
+    "title": "نسيت كلمة المرور؟",
+    "description": "أدخل بريدك الإلكتروني وسنرسل لك رابطًا آمنًا لإعادة تعيين كلمة المرور.",
+    "email": "البريد الإلكتروني",
+    "successTitle": "تم استلام طلبك",
+    "successDescription": "إذا كان الحساب موجودًا ومؤهلًا للاستعادة، فستصلك رسالة على بريدك الإلكتروني.",
+    "spamHint": "تحقق أيضًا من مجلد الرسائل غير المرغوب فيها.",
+    "submit": "إرسال رابط الاستعادة",
+    "loading": "جارٍ إرسال الطلب...",
+    "backToLogin": "العودة إلى تسجيل الدخول",
+    "error": "تعذر إرسال طلب الاستعادة.",
+    "unexpectedError": "حدث خطأ غير متوقع."
+  },
+  "ResetPassword": {
+    "eyebrow": "كلمة مرور جديدة",
+    "title": "تعيين كلمة مرور جديدة",
+    "description": "اختر كلمة مرور قوية لحسابك.",
+    "password": "كلمة المرور الجديدة",
+    "passwordPlaceholder": "10 أحرف على الأقل",
+    "confirmPassword": "تأكيد كلمة المرور",
+    "confirmPasswordPlaceholder": "أعد كتابة كلمة المرور",
+    "passwordRules": "يجب أن تحتوي كلمة المرور على حرف إنجليزي كبير وحرف صغير ورقم، وأن تكون 10 أحرف على الأقل.",
+    "invalidToken": "رابط الاستعادة غير صالح أو لا يحتوي على رمز.",
+    "passwordMismatch": "كلمتا المرور غير متطابقتين.",
+    "successTitle": "تم تغيير كلمة المرور بنجاح",
+    "successDescription": "يمكنك الآن تسجيل الدخول باستخدام كلمة المرور الجديدة.",
+    "goToLogin": "الانتقال لتسجيل الدخول",
+    "submit": "حفظ كلمة المرور الجديدة",
+    "loading": "جارٍ تغيير كلمة المرور...",
+    "error": "تعذر تغيير كلمة المرور.",
+    "unexpectedError": "حدث خطأ غير متوقع."
+  },
+  "VerifyEmail": {
+    "title": "تأكيد البريد الإلكتروني",
+    "loading": "جارٍ التحقق من بريدك الإلكتروني...",
+    "invalidToken": "رابط التحقق غير صالح أو لا يحتوي على رمز.",
+    "error": "تعذر التحقق من البريد الإلكتروني.",
+    "success": "تم تأكيد بريدك الإلكتروني بنجاح!",
+    "pleaseWait": "يرجى الانتظار...",
+    "successHint": "يمكنك الآن متابعة استخدام حسابك.",
+    "errorHint": "يمكنك طلب رابط تحقق جديد إذا انتهت صلاحية الرابط.",
+    "unexpectedError": "حدث خطأ أثناء التحقق."
+  },
+  "Play": {
+    "loading": "جارٍ تحميل بياناتك والألعاب...",
+    "playerArea": "منطقة اللاعب",
+    "welcome": "أهلاً بعودتك، {name}",
+    "welcomeDescription": "جلستك نشطة. أنت الآن داخل Gaming Hub، واستعد لاكتشاف الألعاب والتحديات.",
+    "guestPlayer": "لاعب ضيف",
+    "registeredPlayer": "لاعب مسجل",
+    "accountType": "نوع الحساب",
+    "sessionExpires": "تنتهي الجلسة في",
+    "permanentAccount": "حساب دائم",
+    "joinRoom": "انضم إلى غرفة موجودة",
+    "joinRoomTitle": "انضم إلى غرفة موجودة",
+    "joinRoomDescription": "أدخل رمز الغرفة الذي شاركه معك صديقك.",
+    "roomCode": "رمز الغرفة",
+    "roomCodePlaceholder": "مثال: D0BCD15A",
+    "joining": "جارٍ الانضمام...",
+    "join": "الانضمام إلى الغرفة ←",
+    "invalidRoomCode": "يجب أن يتكون رمز الغرفة من 8 أحرف أو أرقام.",
+    "joinError": "تعذر الانضمام إلى الغرفة.",
+    "joinUnexpectedError": "حدث خطأ أثناء الانضمام إلى الغرفة.",
+    "availableGames": "الألعاب المتاحة",
+    "createRoomTitle": "أنشئ غرفة جديدة",
+    "createRoomDescription": "اختر لعبة منشورة ومتاحة على المنصة، ثم ادعُ أصدقاءك.",
+    "noGames": "لا توجد ألعاب متاحة حاليًا",
+    "noGamesDescription": "نعمل على تجهيز الألعاب وإصدار نسخها الرسمية. ستظهر هنا تلقائيًا عند نشرها.",
+    "selectGame": "اختر اللعبة",
+    "featured": "مميزة",
+    "maxPlayers": "الحد الأقصى للاعبين",
+    "players": "لاعبون",
+    "creatingRoom": "جارٍ إنشاء الغرفة...",
+    "createRoom": "إنشاء غرفة ←",
+    "createRoomError": "تعذر إنشاء الغرفة.",
+    "createRoomUnexpectedError": "حدث خطأ أثناء إنشاء الغرفة.",
+    "selectGameError": "اختر لعبة متاحة أولًا.",
+    "roomCreated": "تم إنشاء غرفتك بنجاح!",
+    "roomCodeLabel": "رمز الغرفة",
+    "waitingForPlayers": "بانتظار انضمام اللاعبين",
+    "openRoom": "افتح الغرفة ←",
+    "yourGameStarts": "YOUR GAME STARTS HERE",
+    "guestTitle": "مستعد تبدأ اللعب؟",
+    "guestDescription": "اختر اسم اللاعب وادخل عالم Gaming Hub. لا تحتاج إلى بريد إلكتروني للبدء.",
+    "displayName": "اسم اللاعب",
+    "displayNamePlaceholder": "اكتب الاسم الذي سيظهر للاعبين",
+    "displayNameRules": "من 3 إلى 30 حرفًا.",
+    "guestLogin": "الدخول كضيف ←",
+    "guestLoading": "جارٍ الدخول...",
+    "guestInfo": "بالدخول كضيف، تحصل على جلسة مؤقتة. ربط الحساب الدائم سيكون متاحًا لاحقًا.",
+    "invalidDisplayName": "يجب أن يكون الاسم بين 3 و30 حرفًا.",
+    "guestCreateError": "تعذر إنشاء حساب الضيف.",
+    "guestLoginUnexpectedError": "حدث خطأ أثناء الدخول.",
+    "logout": "تسجيل الخروج",
+    "logoutError": "تعذر تسجيل الخروج.",
+    "logoutUnexpectedError": "تعذر تسجيل الخروج. حاول مرة أخرى.",
+    "loadGamesError": "تعذر تحميل قائمة الألعاب.",
+    "connectionError": "تعذر الاتصال بالخادم."
+  },
+  "Room": {
+    "loading": "جارٍ تحميل الغرفة...",
+    "roomNotFoundTitle": "تعذر فتح الغرفة",
+    "roomNotFound": "تعذر العثور على الغرفة.",
+    "playerVerificationError": "تعذر التحقق من اللاعب.",
+    "loadError": "حدث خطأ أثناء تحميل الغرفة.",
+    "backToPlay": "العودة إلى منطقة اللعب",
+    "back": "← منطقة اللعب",
+    "leaveRoom": "مغادرة الغرفة",
+    "room": "غرفة اللعب",
+    "roomWelcome": "أنت الآن في ردهة الغرفة.",
+    "roomCode": "رمز الغرفة",
+    "copyCode": "نسخ الرمز",
+    "copySuccess": "تم نسخ رمز الغرفة",
+    "copyError": "تعذر نسخ الرمز، يمكنك نسخه يدويًا.",
+    "players": "اللاعبون",
+    "playersInRoom": "اللاعبون الموجودون في الغرفة",
+    "roomHost": "مضيف الغرفة",
+    "player": "لاعب",
+    "connected": "متصل",
+    "disconnected": "غير متصل",
+    "ready": "جاهز",
+    "notReady": "غير جاهز",
+    "kick": "طرد",
+    "emptySlot": "بانتظار لاعب...",
+    "roomStatus": "حالة الغرفة",
+    "lobbyStatus": "بانتظار اللاعبين",
+    "imReady": "أنا جاهز",
+    "cancelReady": "إلغاء الجاهزية",
+    "readyError": "تعذر تغيير حالة الجاهزية.",
+    "readyUnexpectedError": "حدث خطأ أثناء تغيير الجاهزية.",
+    "game": "اللعبة",
+    "maxPlayers": "الحد الأقصى للاعبين",
+    "confirmLeave": "هل تريد مغادرة الغرفة؟",
+    "leaveError": "تعذرت مغادرة الغرفة.",
+    "leaveUnexpectedError": "حدث خطأ أثناء مغادرة الغرفة.",
+    "confirmKick": "هل تريد طرد اللاعب {name} من الغرفة؟",
+    "kickError": "تعذر طرد اللاعب.",
+    "kickUnexpectedError": "حدث خطأ أثناء طرد اللاعب.",
+    "inviteFriends": "شارك أصدقاءك",
+    "inviteDescription": "أرسل رمز الغرفة لأصدقائك حتى يتمكنوا من الانضمام والمشاركة معك.",
+    "copyInviteCode": "نسخ رمز الدعوة"
+  },
+  "LinkedAccounts": {
+    "eyebrow": "ACCOUNT CONNECTIONS",
+    "title": "الحسابات المرتبطة",
+    "description": "اربط حساباتك الاجتماعية لتسهيل الوصول إلى حسابك وإدارة هويتك على المنصة من مكان واحد.",
+    "email": "البريد الإلكتروني",
+    "primaryMethod": "وسيلة تسجيل الدخول الأساسية",
+    "verified": "موثّق",
+    "unverified": "غير موثّق",
+    "noEmail": "لا يوجد بريد إلكتروني",
+    "passwordEnabled": "كلمة المرور مفعّلة",
+    "noPassword": "لا توجد كلمة مرور مرتبطة",
+    "linked": "مرتبط",
+    "socialAccounts": "الحسابات الاجتماعية",
+    "socialDescription": "إدارة الحسابات الخارجية الخاصة بك.",
+    "googleDescription": "استخدم حساب Google لتسجيل الدخول وربطه بملفك.",
+    "twitchDescription": "اربط قناة Twitch الخاصة بك بمنصة الألعاب.",
+    "kickDescription": "اربط حساب Kick الخاص بك.",
+    "tiktokDescription": "اربط حساب TikTok الخاص بك.",
+    "oauthSetup": "يحتاج إعداد مفاتيح OAuth",
+    "link": "ربط الحساب",
+    "unlink": "فك الربط",
+    "unlinkConfirm": "هل تريد فعلًا فك ربط حساب {name}؟",
+    "loading": "جارٍ تحميل الحسابات المرتبطة...",
+    "linkSuccess": "تم ربط الحساب بنجاح.",
+    "linkError": "تعذر ربط الحساب. تحقق من إعدادات المزود وحاول مجددًا.",
+    "unlinkSuccess": "تم فك ربط الحساب بنجاح.",
+    "unlinkError": "تعذر فك ربط الحساب.",
+    "sessionExpired": "انتهت جلستك، سجّل الدخول مجددًا.",
+    "loadError": "تعذر تحميل الحسابات المرتبطة.",
+    "unexpectedError": "حدث خطأ أثناء تحميل الحسابات.",
+    "linkStartError": "تعذر بدء عملية الربط.",
+    "linkUnexpectedError": "حدث خطأ أثناء ربط الحساب.",
+    "unlinkUnexpectedError": "حدث خطأ أثناء فك الربط.",
+    "processing": "جارٍ التنفيذ...",
+    "redirecting": "جارٍ التحويل...",
+    "refresh": "تحديث البيانات"
+  },
+  "ProfileEditor": {
+    "title": "تعديل الملف الشخصي",
+    "description": "عدّل معلوماتك وصورك الشخصية قبل حفظ التغييرات.",
+    "basicInformation": "المعلومات الأساسية",
+    "displayName": "الاسم الظاهر",
+    "displayNamePlaceholder": "اكتب اسمك",
+    "username": "اسم المستخدم",
+    "usernameRules": "من 3 إلى 20 حرفًا إنجليزيًا أو أرقامًا أو شرطة سفلية.",
+    "statusMessage": "الحالة الحالية",
+    "statusPlaceholder": "ماذا تفعل الآن؟",
+    "bio": "النبذة التعريفية",
+    "bioPlaceholder": "اكتب نبذة قصيرة عنك...",
+    "accountInformation": "معلومات الحساب",
+    "email": "البريد الإلكتروني",
+    "accountId": "معرّف الحساب",
+    "coverImage": "صورة الغلاف",
+    "changeCover": "تغيير الغلاف",
+    "profilePicture": "الصورة الشخصية",
+    "changeProfilePicture": "تغيير الصورة الشخصية",
+    "maxImageSize": "الحد الأقصى 5 ميجابايت",
+    "cropProfilePicture": "قص الصورة الشخصية",
+    "cropCoverImage": "قص صورة الغلاف",
+    "zoom": "تكبير وتصغير",
+    "applyCrop": "اعتماد القص",
+    "close": "إغلاق",
+    "cancel": "إلغاء التعديلات",
+    "save": "حفظ التعديلات",
+    "saving": "جارٍ الحفظ...",
+    "imageTypeError": "صيغة الصورة غير مدعومة. استخدم JPG أو PNG أو WEBP أو GIF.",
+    "imageSizeError": "حجم الصورة يتجاوز الحد المسموح وهو 5 ميجابايت.",
+    "imagePrepareError": "تعذر تجهيز الصورة.",
+    "imageCropError": "تعذر قص الصورة.",
+    "cropUnexpectedError": "حدث خطأ أثناء قص الصورة.",
+    "uploadError": "تعذر رفع الصورة.",
+    "uploadUrlError": "لم يُرجع الخادم رابط الصورة بعد الرفع.",
+    "displayNameRequired": "الاسم الظاهر مطلوب.",
+    "displayNameMax": "الاسم الظاهر يجب ألا يتجاوز 40 حرفًا.",
+    "usernameInvalid": "اسم المستخدم يجب أن يكون من 3 إلى 20 حرفًا، ويحتوي على أحرف إنجليزية أو أرقام أو _ فقط.",
+    "bioMax": "النبذة التعريفية يجب ألا تتجاوز 160 حرفًا.",
+    "statusMax": "الحالة يجب ألا تتجاوز 80 حرفًا.",
+    "saveError": "تعذر حفظ بيانات الملف الشخصي.",
+    "saveSuccess": "تم حفظ التعديلات بنجاح.",
+    "unexpectedSaveError": "حدث خطأ غير متوقع أثناء الحفظ.",
+    "usernamePlaceholder": "اسم المستخدم"
+  }
+}

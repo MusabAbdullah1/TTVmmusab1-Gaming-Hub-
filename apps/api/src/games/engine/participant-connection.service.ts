@@ -2,12 +2,12 @@
 import {
   BadRequestException,
   ConflictException,
-  ForbiddenException,
+  HttpStatus,
   Injectable,
-  NotFoundException,
 } from "@nestjs/common";
 
 import { Prisma } from "@hub/database";
+import { ApiMessageException } from "../../common/i18n/api-message.exception";
 import { randomUUID } from "node:crypto";
 
 import { PlayerIdentity } from "../../platform/players/player-identity.service";
@@ -62,8 +62,9 @@ function normalizeJson(
   }
 
   if (serialized === undefined) {
-    throw new BadRequestException(
-      "Game module must return a JSON-compatible game state.",
+    throw new ApiMessageException(
+      "GAME_INITIAL_STATE_NOT_JSON_COMPATIBLE",
+      HttpStatus.BAD_REQUEST,
     );
   }
 
@@ -128,15 +129,15 @@ export class ParticipantConnectionService {
     action: ConnectionAction,
   ) {
     if (!matchId?.trim()) {
-      throw new BadRequestException("Match ID is required.");
+      throw new ApiMessageException("MATCH_ID_REQUIRED", HttpStatus.BAD_REQUEST);
     }
 
     if (!participantId?.trim()) {
-      throw new BadRequestException("Participant ID is required.");
+      throw new ApiMessageException("PARTICIPANT_ID_REQUIRED", HttpStatus.BAD_REQUEST);
     }
 
     if (!commandId?.trim()) {
-      throw new BadRequestException("Command ID is required.");
+      throw new ApiMessageException("COMMAND_ID_REQUIRED", HttpStatus.BAD_REQUEST);
     }
 
     const command: EngineCommand<ParticipantConnectionPayload> = {
@@ -184,13 +185,11 @@ export class ParticipantConnectionService {
         });
 
         if (!match) {
-          throw new NotFoundException("Match not found.");
+          throw new ApiMessageException("MATCH_NOT_FOUND", HttpStatus.NOT_FOUND);
         }
 
         if (match.status !== MatchStatus.IN_PROGRESS) {
-          throw new ConflictException(
-            "Participant connection can only change during an active match.",
-          );
+          throw new ApiMessageException("MATCH_NOT_IN_PROGRESS_FOR_CONNECTION", HttpStatus.CONFLICT);
         }
 
         const participant = match.participants.find(
@@ -198,9 +197,7 @@ export class ParticipantConnectionService {
         );
 
         if (!participant) {
-          throw new NotFoundException(
-            "Participant does not belong to this match.",
-          );
+          throw new ApiMessageException("PARTICIPANT_NOT_IN_MATCH", HttpStatus.NOT_FOUND);
         }
 
         const ownsParticipant =
@@ -211,9 +208,7 @@ export class ParticipantConnectionService {
               participant.guestId === identity.guestId;
 
         if (!ownsParticipant) {
-          throw new ForbiddenException(
-            "Players can only change their own connection state.",
-          );
+          throw new ApiMessageException("CANNOT_CHANGE_OTHER_PARTICIPANT_CONNECTION", HttpStatus.FORBIDDEN);
         }
 
         const expectedStatus =
@@ -222,15 +217,16 @@ export class ParticipantConnectionService {
             : ParticipantStatus.DISCONNECTED;
 
         if (participant.status !== expectedStatus) {
-          throw new ConflictException(
+          throw new ApiMessageException(
             action === "DISCONNECT"
-              ? "Participant is not currently active."
-              : "Participant is not currently disconnected.",
+              ? "PARTICIPANT_NOT_ACTIVE"
+              : "PARTICIPANT_NOT_DISCONNECTED",
+            HttpStatus.CONFLICT,
           );
         }
 
         if (!match.game.enabled) {
-          throw new ConflictException("Game is disabled.");
+          throw new ApiMessageException("GAME_DISABLED", HttpStatus.CONFLICT);
         }
 
         const gameModule = this.moduleRegistry.get(
@@ -254,8 +250,9 @@ export class ParticipantConnectionService {
           match.config === null ? {} : match.config;
 
         if (!isJsonObject(settings)) {
-          throw new BadRequestException(
-            "Match configuration must be a JSON object.",
+          throw new ApiMessageException(
+            "INVALID_MATCH_CONFIGURATION",
+            HttpStatus.BAD_REQUEST,
           );
         }
 
@@ -310,9 +307,7 @@ export class ParticipantConnectionService {
             !participant.reconnectExpiresAt ||
             participant.reconnectExpiresAt.getTime() <= now.getTime()
           ) {
-            throw new ConflictException(
-              "The participant reconnect grace period has expired.",
-            );
+            throw new ApiMessageException("RECONNECT_GRACE_PERIOD_EXPIRED", HttpStatus.CONFLICT);
           }
 
           disconnectedAt = null;

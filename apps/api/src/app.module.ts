@@ -11,6 +11,8 @@ import { GamesModule } from "./games/games.module";
 import { PermissionsModule } from "./permissions/permissions.module";
 import { RolesModule } from "./roles/roles.module";
 import { AuthModule } from "./auth/auth.module";
+import { AdminModule } from "./admin/admin.module";
+import { OwnershipModule } from "./ownership/ownership.module";
 
 @Module({
   imports: [
@@ -23,8 +25,11 @@ import { AuthModule } from "./auth/auth.module";
     PermissionsModule,
     RolesModule,
     AuthModule,
+    AdminModule,
+    OwnershipModule,
   ],
   controllers: [HealthController],
   providers: [],
 })
 export class AppModule {}
+

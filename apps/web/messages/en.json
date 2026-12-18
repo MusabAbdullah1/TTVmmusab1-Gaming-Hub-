@@ -1,0 +1,590 @@
+{
+  "Common": {
+    "home": "Home",
+    "games": "Games",
+    "store": "Store",
+    "profile": "Profile",
+    "login": "Log in",
+    "register": "Sign up",
+    "logout": "Log out",
+    "guest": "Guest",
+    "loading": "Loading...",
+    "switchToArabic": "Switch to Arabic",
+    "switchToEnglish": "Switch to English"
+  },
+  "MatchHistory": {
+    "title": "Match History",
+    "description": "Track your match results and details",
+    "outcomes": {
+      "all": "All",
+      "win": "Win",
+      "loss": "Loss",
+      "draw": "Draw",
+      "cancelled": "Cancelled",
+      "incomplete": "Incomplete"
+    },
+    "filters": {
+      "result": "Result",
+      "order": "Order",
+      "newest": "Newest first",
+      "oldest": "Oldest first"
+    },
+    "errors": {
+      "load": "Could not load match history.",
+      "loadMore": "Could not load more matches.",
+      "generic": "An error occurred while loading the history.",
+      "genericMore": "An error occurred while loading."
+    },
+    "actions": {
+      "retry": "Try again",
+      "loading": "Loading...",
+      "loadMore": "Load more",
+      "close": "Close"
+    },
+    "empty": {
+      "title": "No matches to display",
+      "description": "Your matches will appear here once they are recorded on your account."
+    },
+    "points": "Points",
+    "details": "Match Details",
+    "placement": "Placement",
+    "matchDate": "Match Date",
+    "participants": "Participants",
+    "result": "Result",
+    "participantStatus": {
+      "ACTIVE": "Active",
+      "COMPLETED": "Completed",
+      "WITHDRAWN": "Withdrawn",
+      "DISCONNECTED": "Disconnected",
+      "CANCELLED": "Cancelled"
+    }
+  },
+  "GameStatistics": {
+    "title": "Game Details",
+    "description": "Your performance and results in this game",
+    "errors": {
+      "load": "Could not load game statistics.",
+      "generic": "An error occurred while loading game details."
+    },
+    "actions": {
+      "retry": "Try again",
+      "refreshing": "Updating data...",
+      "close": "Close"
+    },
+    "empty": {
+      "noStatistics": "There are no statistics for this game in the selected period.",
+      "noTimeline": "There is not enough data to display win rate progress.",
+      "noRecentMatches": "There are no recent matches for this game."
+    },
+    "stats": {
+      "totalMatches": "Total Matches",
+      "wins": "Wins",
+      "winRate": "Win Rate",
+      "bestScore": "Best Score"
+    },
+    "outcomes": {
+      "win": "Win",
+      "loss": "Loss",
+      "draw": "Draw"
+    },
+    "charts": {
+      "resultsDistribution": "Results Distribution",
+      "resultsComparison": "Results Comparison",
+      "matches": "Matches",
+      "winRateTimeline": "Win Rate Progress",
+      "timelineDescription": "Cumulative rate after each completed match",
+      "matchNumber": "Match",
+      "winRate": "Win Rate"
+    },
+    "recentMatches": {
+      "title": "Last Five Matches",
+      "countLabel": "matches",
+      "result": "Result",
+      "placement": "Placement"
+    }
+  },
+  "StatisticsCharts": {
+    "title": "Performance Analysis",
+    "description": "Charts and the progress of your results",
+    "errors": {
+      "generic": "An error occurred while loading the charts.",
+      "load": "Could not load performance analysis."
+    },
+    "actions": {
+      "retry": "Try again",
+      "refreshing": "Updating charts..."
+    },
+    "empty": {
+      "title": "Not enough results to analyze",
+      "description": "Charts will appear after you complete matches recorded on your account.",
+      "timeline": "There is not enough data to display win rate progress."
+    },
+    "outcomes": {
+      "wins": "Wins",
+      "draw": "Draw",
+      "losses": "Losses",
+      "win": "Win",
+      "draws": "Draws",
+      "loss": "Loss"
+    },
+    "charts": {
+      "distributionDescription": "Win, loss, and draw rates",
+      "matchNumber": "Match Number",
+      "winRate": "Win Rate",
+      "resultsComparison": "Results Comparison",
+      "resultsDistribution": "Match Results Distribution",
+      "match": "Match",
+      "timelineDescription": "Cumulative rate after each completed match",
+      "comparisonDescription": "Number of matches for each result",
+      "matches": "Matches",
+      "winRateTimeline": "Win Rate Progress"
+    }
+  },
+  "StatisticsDashboard": {
+    "games": {
+      "loading": "Loading...",
+      "title": "Game Statistics",
+      "description": "Games you participated in during the selected period.",
+      "emptyTitle": "No recorded matches",
+      "emptyDescription": "Your game statistics will appear here after you complete matches on your account."
+    },
+    "header": {
+      "eyebrow": "Player Profile",
+      "title": "Statistics",
+      "description": "A summary of your performance and game results.",
+      "retry": "Try again",
+      "periodLabel": "Statistics time period"
+    },
+    "errors": {
+      "summary": "Could not load the statistics summary.",
+      "games": "Could not load game statistics.",
+      "generic": "An error occurred while loading statistics."
+    },
+    "summary": {
+      "firstPlace": "Sole first-place finishes",
+      "loading": "Loading...",
+      "winRate": "Win Rate",
+      "losses": "Losses",
+      "pointsBalance": "Points Balance",
+      "wins": "Wins",
+      "draws": "Draws",
+      "currentBalance": "Current balance",
+      "completedMatches": "Completed matches",
+      "totalMatches": "Total Matches",
+      "title": "Performance Summary"
+    },
+    "gameCard": {
+      "winRate": "Win rate",
+      "details": "View details",
+      "bestScore": "Best score:",
+      "losses": "Losses",
+      "wins": "Wins",
+      "matches": "matches",
+      "draws": "Draws"
+    },
+    "periods": {
+      "90d": "Last 90 days",
+      "all": "All time",
+      "7d": "Last 7 days",
+      "30d": "Last 30 days"
+    }
+  },
+  "Profile": {
+    "descriptions": {
+      "privacy": "Control the privacy of your profile and information.",
+      "achievements": "View your achievements and share your milestones.",
+      "default": "Manage your account in Gaming Hub.",
+      "profile": "Manage your personal profile, photo, and information.",
+      "friends": "Manage your friends list and friend requests.",
+      "activity": "Review your match history and activity on the platform.",
+      "accounts": "Connect and manage your external accounts.",
+      "statistics": "Track your statistics and progress across games.",
+      "settings": "Manage your account settings and preferences."
+    },
+    "sections": {
+      "profile": "Profile",
+      "privacy": "Privacy",
+      "achievements": "Achievements",
+      "overview": "Overview",
+      "friends": "Friends",
+      "activity": "Activity",
+      "accounts": "Linked Accounts",
+      "statistics": "Statistics",
+      "settings": "Settings"
+    },
+    "placeholder": {
+      "ready": "This section is ready for development."
+    },
+    "navigation": {
+      "accountManagement": "ACCOUNT MANAGEMENT",
+      "expandMenu": "Expand sidebar",
+      "accountCenter": "ACCOUNT CENTER",
+      "backToGames": "Back to games",
+      "member": "Member",
+      "closeMenu": "Close menu",
+      "home": "Home",
+      "collapseMenu": "Collapse sidebar"
+    },
+    "overview": {
+      "description": "Manage your identity and accounts, and follow your activity and experience across the platform in one place.",
+      "quickAccessDescription": "Choose the section you want to work with.",
+      "registeredPlayer": "Registered player",
+      "eyebrow": "GAMING HUB / ACCOUNT",
+      "accountInformation": "Account information",
+      "playerProfile": "PLAYER PROFILE",
+      "editProfile": "Edit profile",
+      "welcome": "Welcome",
+      "quickAccess": "Account management",
+      "title": "Your Account Hub"
+    },
+    "account": {
+      "loadFailed": "Unable to load your account",
+      "loading": "Loading...",
+      "displayName": "Display name",
+      "notAvailable": "Not available",
+      "email": "Email address",
+      "loginAgain": "Please sign in again, then reload the page.",
+      "loadProfile": "Loading account profile...",
+      "username": "Username",
+      "notSet": "Not set",
+      "memberFallback": "Gaming Hub Member"
+    }
+  },
+  "Home": {
+    "navigation": {
+      "home": "Home",
+      "games": "Games",
+      "store": "Store",
+      "profile": "Profile",
+      "logout": "Log out",
+      "login": "Log in",
+      "register": "Create account"
+    },
+    "hero": {
+      "welcome": "Welcome to Gaming Hub",
+      "description": "Discover new games, challenge your friends, and create unforgettable moments. Your multiplayer gaming world starts here.",
+      "actions": {
+        "explore": "Explore Games",
+        "join": "Join Now"
+      },
+      "badge": "YOUR GAMING WORLD",
+      "welcomeLoading": "Welcome to your gaming world",
+      "welcomeUser": "Welcome, {name}",
+      "welcomeGuest": "Where the game begins",
+      "tagline": "Discover. Play. Compete.",
+      "guestDescription": "You can start as a guest without creating an account.",
+      "createAccount": "Create Account"
+    },
+    "games": {
+      "title": "Discover Games",
+      "description": "Choose your favorite game and get ready for the challenge.",
+      "available": "Available",
+      "comingSoon": "Coming soon",
+      "eyebrow": "EXPLORE & PLAY",
+      "all": "All Games",
+      "playNow": "Play Now",
+      "unavailable": "Coming soon"
+    },
+    "account": {
+      "guest": "Guest",
+      "loading": "Loading account..."
+    },
+    "sections": {
+      "featured": "Featured Games",
+      "community": "Community"
+    },
+    "showcase": {
+      "badge": "PLAY YOUR WAY",
+      "description": "Discover a world of fun and challenges",
+      "ready": "Ready for the challenge?",
+      "prompt": "Choose your game and start now",
+      "ariaPlay": "Start playing"
+    },
+    "gameList": {
+      "drawGuess": {
+        "name": "Draw & Guess",
+        "description": "Unleash your creativity by drawing words and let your friends guess them."
+      },
+      "quizBattle": {
+        "name": "Quiz Battle",
+        "description": "Test your knowledge and compete with friends in challenging rounds."
+      },
+      "snakeArena": {
+        "name": "Snake Arena",
+        "description": "Collect points, sharpen your skills, and compete against other players."
+      }
+    },
+    "messages": {
+      "logoutError": "Unable to log out",
+      "logoutAlert": "Unable to log out. Please try again."
+    },
+    "footer": {
+      "tagline": "A place to connect, play, and compete"
+    }
+  },
+  "Login": {
+    "eyebrow": "WELCOME BACK",
+    "title": "Log In",
+    "description": "Sign in and get back to your friends and games.",
+    "email": "Email Address",
+    "password": "Password",
+    "forgotPassword": "Forgot password?",
+    "passwordPlaceholder": "Enter your password",
+    "orEmail": "OR CONTINUE WITH EMAIL",
+    "submit": "Log In",
+    "loading": "Signing in...",
+    "socialLoading": "Redirecting...",
+    "noAccount": "Don't have an account?",
+    "createAccount": "Create a new account",
+    "loginError": "Unable to log in. Please check your credentials.",
+    "socialError": "Unable to start social login.",
+    "unexpectedError": "An unexpected error occurred."
+  },
+  "Register": {
+    "eyebrow": "JOIN THE COMMUNITY",
+    "title": "Create Account",
+    "description": "Create your account and start playing with your community.",
+    "orEmail": "OR SIGN UP WITH EMAIL",
+    "displayName": "Display Name",
+    "displayNamePlaceholder": "Your display name",
+    "username": "Username",
+    "usernameRules": "3–20 characters, lowercase English letters, numbers, or underscores. Must start with a letter.",
+    "email": "Email Address",
+    "password": "Password",
+    "passwordPlaceholder": "At least 10 characters",
+    "passwordRules": "Must contain an uppercase letter, a lowercase letter, and a number.",
+    "submit": "Create Account",
+    "loading": "Creating account...",
+    "socialLoading": "Redirecting...",
+    "success": "Account created successfully. Check your email and click the verification link to activate your account.",
+    "socialError": "Unable to start social sign-up.",
+    "unexpectedError": "An unexpected error occurred.",
+    "hasAccount": "Already have an account?",
+    "login": "Log In"
+  },
+  "ForgotPassword": {
+    "eyebrow": "ACCOUNT RECOVERY",
+    "title": "Forgot Password?",
+    "description": "Enter your email address and we'll send you a secure link to reset your password.",
+    "email": "Email Address",
+    "successTitle": "Request Received",
+    "successDescription": "If the account exists and is eligible for recovery, you'll receive an email.",
+    "spamHint": "Also check your spam folder.",
+    "submit": "Send Recovery Link",
+    "loading": "Sending request...",
+    "backToLogin": "Back to Log In",
+    "error": "Unable to send the recovery request.",
+    "unexpectedError": "An unexpected error occurred."
+  },
+  "ResetPassword": {
+    "eyebrow": "NEW PASSWORD",
+    "title": "Set a New Password",
+    "description": "Choose a strong password for your account.",
+    "password": "New Password",
+    "passwordPlaceholder": "At least 10 characters",
+    "confirmPassword": "Confirm Password",
+    "confirmPasswordPlaceholder": "Re-enter your password",
+    "passwordRules": "Must contain an uppercase English letter, a lowercase letter, and a number, with at least 10 characters.",
+    "invalidToken": "The recovery link is invalid or does not contain a token.",
+    "passwordMismatch": "Passwords do not match.",
+    "successTitle": "Password Changed Successfully",
+    "successDescription": "You can now log in using your new password.",
+    "goToLogin": "Go to Log In",
+    "submit": "Save New Password",
+    "loading": "Changing password...",
+    "error": "Unable to change the password.",
+    "unexpectedError": "An unexpected error occurred."
+  },
+  "VerifyEmail": {
+    "title": "Verify Email Address",
+    "loading": "Verifying your email...",
+    "invalidToken": "The verification link is invalid or does not contain a token.",
+    "error": "Unable to verify your email.",
+    "success": "Your email has been successfully verified!",
+    "pleaseWait": "Please wait...",
+    "successHint": "You can now continue using your account.",
+    "errorHint": "You can request a new verification link if the link has expired.",
+    "unexpectedError": "An error occurred during verification."
+  },
+  "Play": {
+    "loading": "Loading your data and games...",
+    "playerArea": "PLAYER AREA",
+    "welcome": "Welcome back, {name}",
+    "welcomeDescription": "Your session is active. You're now inside Gaming Hub. Get ready to explore games and challenges.",
+    "guestPlayer": "Guest Player",
+    "registeredPlayer": "Registered Player",
+    "accountType": "Account Type",
+    "sessionExpires": "Session Expires",
+    "permanentAccount": "Permanent Account",
+    "joinRoom": "Join an Existing Room",
+    "joinRoomTitle": "Join an Existing Room",
+    "joinRoomDescription": "Enter the room code shared by your friend.",
+    "roomCode": "Room Code",
+    "roomCodePlaceholder": "Example: D0BCD15A",
+    "joining": "Joining...",
+    "join": "Join Room ←",
+    "invalidRoomCode": "The room code must contain 8 letters or numbers.",
+    "joinError": "Unable to join the room.",
+    "joinUnexpectedError": "An error occurred while joining the room.",
+    "availableGames": "AVAILABLE GAMES",
+    "createRoomTitle": "Create a New Room",
+    "createRoomDescription": "Choose a published game available on the platform, then invite your friends.",
+    "noGames": "No Games Available",
+    "noGamesDescription": "We're preparing the games and their official releases. They'll appear here automatically once published.",
+    "selectGame": "Select a Game",
+    "featured": "Featured",
+    "maxPlayers": "Maximum Players",
+    "players": "Players",
+    "creatingRoom": "Creating room...",
+    "createRoom": "Create Room ←",
+    "createRoomError": "Unable to create the room.",
+    "createRoomUnexpectedError": "An error occurred while creating the room.",
+    "selectGameError": "Please select an available game first.",
+    "roomCreated": "Your room has been created successfully!",
+    "roomCodeLabel": "Room Code",
+    "waitingForPlayers": "Waiting for players to join",
+    "openRoom": "Open Room ←",
+    "yourGameStarts": "YOUR GAME STARTS HERE",
+    "guestTitle": "Ready to Start Playing?",
+    "guestDescription": "Choose a player name and enter Gaming Hub. No email address is needed to get started.",
+    "displayName": "Player Name",
+    "displayNamePlaceholder": "Enter the name other players will see",
+    "displayNameRules": "Between 3 and 30 characters.",
+    "guestLogin": "Continue as Guest ←",
+    "guestLoading": "Signing in...",
+    "guestInfo": "When you join as a guest, you get a temporary session. Linking a permanent account will be available later.",
+    "invalidDisplayName": "The name must be between 3 and 30 characters.",
+    "guestCreateError": "Unable to create a guest account.",
+    "guestLoginUnexpectedError": "An error occurred while signing in.",
+    "logout": "Log Out",
+    "logoutError": "Unable to log out.",
+    "logoutUnexpectedError": "Unable to log out. Please try again.",
+    "loadGamesError": "Unable to load the games list.",
+    "connectionError": "Unable to connect to the server."
+  },
+  "Room": {
+    "loading": "Loading room...",
+    "roomNotFoundTitle": "Unable to Open Room",
+    "roomNotFound": "Unable to find the room.",
+    "playerVerificationError": "Unable to verify the player.",
+    "loadError": "An error occurred while loading the room.",
+    "backToPlay": "Back to Play Area",
+    "back": "← Play Area",
+    "leaveRoom": "Leave Room",
+    "room": "GAME ROOM",
+    "roomWelcome": "You're now in the room lobby.",
+    "roomCode": "Room Code",
+    "copyCode": "Copy Code",
+    "copySuccess": "Room code copied",
+    "copyError": "Unable to copy the code. You can copy it manually.",
+    "players": "Players",
+    "playersInRoom": "Players in the room",
+    "roomHost": "Room Host",
+    "player": "Player",
+    "connected": "Connected",
+    "disconnected": "Disconnected",
+    "ready": "Ready",
+    "notReady": "Not Ready",
+    "kick": "Kick",
+    "emptySlot": "Waiting for a player...",
+    "roomStatus": "Room Status",
+    "lobbyStatus": "Waiting for Players",
+    "imReady": "I'm Ready",
+    "cancelReady": "Cancel Ready",
+    "readyError": "Unable to change ready status.",
+    "readyUnexpectedError": "An error occurred while changing ready status.",
+    "game": "Game",
+    "maxPlayers": "Maximum Players",
+    "confirmLeave": "Do you want to leave the room?",
+    "leaveError": "Unable to leave the room.",
+    "leaveUnexpectedError": "An error occurred while leaving the room.",
+    "confirmKick": "Do you want to kick {name} from the room?",
+    "kickError": "Unable to kick the player.",
+    "kickUnexpectedError": "An error occurred while kicking the player.",
+    "inviteFriends": "Invite Your Friends",
+    "inviteDescription": "Send your friends the room code so they can join and play with you.",
+    "copyInviteCode": "Copy Invite Code"
+  },
+  "LinkedAccounts": {
+    "eyebrow": "ACCOUNT CONNECTIONS",
+    "title": "Linked Accounts",
+    "description": "Connect your social accounts to access your account and manage your identity on the platform from one place.",
+    "email": "Email Address",
+    "primaryMethod": "Primary Sign-in Method",
+    "verified": "Verified",
+    "unverified": "Unverified",
+    "noEmail": "No email address",
+    "passwordEnabled": "Password enabled",
+    "noPassword": "No password linked",
+    "linked": "Linked",
+    "socialAccounts": "Social Accounts",
+    "socialDescription": "Manage your external accounts.",
+    "googleDescription": "Use your Google account to sign in and link it to your profile.",
+    "twitchDescription": "Link your Twitch channel to the gaming platform.",
+    "kickDescription": "Link your Kick account.",
+    "tiktokDescription": "Link your TikTok account.",
+    "oauthSetup": "OAuth credentials need to be configured",
+    "link": "Link Account",
+    "unlink": "Unlink",
+    "unlinkConfirm": "Are you sure you want to unlink your {name} account?",
+    "loading": "Loading linked accounts...",
+    "linkSuccess": "Account linked successfully.",
+    "linkError": "Unable to link the account. Check the provider settings and try again.",
+    "unlinkSuccess": "Account unlinked successfully.",
+    "unlinkError": "Unable to unlink the account.",
+    "sessionExpired": "Your session has expired. Please sign in again.",
+    "loadError": "Unable to load linked accounts.",
+    "unexpectedError": "An error occurred while loading accounts.",
+    "linkStartError": "Unable to start the linking process.",
+    "linkUnexpectedError": "An error occurred while linking the account.",
+    "unlinkUnexpectedError": "An error occurred while unlinking the account.",
+    "processing": "Processing...",
+    "redirecting": "Redirecting...",
+    "refresh": "Refresh Data"
+  },
+  "ProfileEditor": {
+    "title": "Edit Profile",
+    "description": "Update your information and profile images before saving.",
+    "basicInformation": "Basic Information",
+    "displayName": "Display Name",
+    "displayNamePlaceholder": "Enter your name",
+    "username": "Username",
+    "usernameRules": "3–20 characters: English letters, numbers, or underscores.",
+    "statusMessage": "Status Message",
+    "statusPlaceholder": "What are you up to?",
+    "bio": "Bio",
+    "bioPlaceholder": "Write a short bio about yourself...",
+    "accountInformation": "Account Information",
+    "email": "Email Address",
+    "accountId": "Account ID",
+    "coverImage": "Cover Image",
+    "changeCover": "Change Cover",
+    "profilePicture": "Profile Picture",
+    "changeProfilePicture": "Change Profile Picture",
+    "maxImageSize": "Maximum size: 5 MB",
+    "cropProfilePicture": "Crop Profile Picture",
+    "cropCoverImage": "Crop Cover Image",
+    "zoom": "Zoom",
+    "applyCrop": "Apply Crop",
+    "close": "Close",
+    "cancel": "Discard Changes",
+    "save": "Save Changes",
+    "saving": "Saving...",
+    "imageTypeError": "Unsupported image format. Use JPG, PNG, WEBP, or GIF.",
+    "imageSizeError": "The image exceeds the maximum allowed size of 5 MB.",
+    "imagePrepareError": "Unable to prepare the image.",
+    "imageCropError": "Unable to crop the image.",
+    "cropUnexpectedError": "An error occurred while cropping the image.",
+    "uploadError": "Unable to upload the image.",
+    "uploadUrlError": "The server did not return an image URL after upload.",
+    "displayNameRequired": "Display name is required.",
+    "displayNameMax": "Display name must not exceed 40 characters.",
+    "usernameInvalid": "Username must be 3–20 characters and contain only English letters, numbers, or underscores.",
+    "bioMax": "Bio must not exceed 160 characters.",
+    "statusMax": "Status message must not exceed 80 characters.",
+    "saveError": "Unable to save profile information.",
+    "saveSuccess": "Changes saved successfully.",
+    "unexpectedSaveError": "An unexpected error occurred while saving.",
+    "usernamePlaceholder": "Username"
+  }
+}

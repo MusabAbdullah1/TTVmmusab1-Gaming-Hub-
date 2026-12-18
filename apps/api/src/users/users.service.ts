@@ -1,9 +1,10 @@
 import {
   Injectable,
-  ConflictException,
+  HttpStatus,
 } from "@nestjs/common";
 
 import { PrismaService } from "../database/prisma.service";
+import { ApiMessageException } from "../common/i18n/api-message.exception";
 import { CreateUserDto } from "./dto/create-user.dto";
 import { UpdateProfileDto } from "./dto/update-profile.dto";
 
@@ -91,7 +92,7 @@ export class UsersService {
         "code" in error &&
         error.code === "P2002"
       ) {
-        throw new ConflictException("Username is already taken");
+        throw new ApiMessageException("USERNAME_ALREADY_TAKEN", HttpStatus.CONFLICT);
       }
 
       throw error;

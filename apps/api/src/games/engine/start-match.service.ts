@@ -2,10 +2,10 @@
 import {
   BadRequestException,
   ConflictException,
-  ForbiddenException,
   Injectable,
-  NotFoundException,
+  HttpStatus,
 } from "@nestjs/common";
+import { ApiMessageException } from "../../common/i18n/api-message.exception";
 
 import { Prisma } from "@hub/database";
 import { randomUUID } from "node:crypto";
@@ -56,7 +56,7 @@ export class StartMatchService {
     commandId: string,
   ) {
     if (!matchId?.trim()) {
-      throw new BadRequestException("Match ID is required.");
+      throw new ApiMessageException("MATCH_ID_REQUIRED", HttpStatus.BAD_REQUEST);
     }
 
     const command: EngineCommand<StartMatchPayload> = {
@@ -85,13 +85,11 @@ export class StartMatchService {
         });
 
         if (!matchReference) {
-          throw new NotFoundException("Match not found.");
+          throw new ApiMessageException("MATCH_NOT_FOUND", HttpStatus.NOT_FOUND);
         }
 
         if (!matchReference.roomId) {
-          throw new BadRequestException(
-            "Match has no room associated with it.",
-          );
+          throw new ApiMessageException("MATCH_HAS_NO_ROOM", HttpStatus.BAD_REQUEST);
         }
 
         const lockedRooms = await tx.$queryRaw<Array<{ id: string }>>`
@@ -102,7 +100,7 @@ export class StartMatchService {
         `;
 
         if (lockedRooms.length !== 1) {
-          throw new NotFoundException("Room not found.");
+          throw new ApiMessageException("ROOM_NOT_FOUND", HttpStatus.NOT_FOUND);
         }
 
         const lockedMatches = await tx.$queryRaw<Array<{ id: string }>>`
@@ -113,7 +111,7 @@ export class StartMatchService {
         `;
 
         if (lockedMatches.length !== 1) {
-          throw new NotFoundException("Match not found.");
+          throw new ApiMessageException("MATCH_NOT_FOUND", HttpStatus.NOT_FOUND);
         }
 
         const match = await tx.gameMatch.findUnique({
@@ -133,7 +131,7 @@ export class StartMatchService {
         });
 
         if (!match) {
-          throw new NotFoundException("Match not found.");
+          throw new ApiMessageException("MATCH_NOT_FOUND", HttpStatus.NOT_FOUND);
         }
 
         if (match.roomId !== matchReference.roomId) {
@@ -143,15 +141,11 @@ export class StartMatchService {
         }
 
         if (match.status !== MatchStatus.CREATED) {
-          throw new ConflictException(
-            "Only a CREATED match can be started.",
-          );
+          throw new ApiMessageException("MATCH_NOT_CREATED", HttpStatus.CONFLICT);
         }
 
         if (!match.room) {
-          throw new BadRequestException(
-            "Match has no room associated with it.",
-          );
+          throw new ApiMessageException("MATCH_HAS_NO_ROOM", HttpStatus.BAD_REQUEST);
         }
 
         const host = match.room.players.find((player) =>
@@ -161,13 +155,11 @@ export class StartMatchService {
         );
 
         if (!host || match.room.hostPlayerId !== host.id) {
-          throw new ForbiddenException(
-            "Only the room host can start this match.",
-          );
+          throw new ApiMessageException("ONLY_ROOM_HOST_CAN_START_MATCH", HttpStatus.FORBIDDEN);
         }
 
         if (!match.game.enabled) {
-          throw new BadRequestException("Game is disabled.");
+          throw new ApiMessageException("GAME_DISABLED", HttpStatus.BAD_REQUEST);
         }
 
         if (
@@ -177,9 +169,7 @@ export class StartMatchService {
               participant.status !== ParticipantStatus.ACTIVE,
           )
         ) {
-          throw new BadRequestException(
-            "All match participants must be active.",
-          );
+          throw new ApiMessageException("ALL_MATCH_PARTICIPANTS_MUST_BE_ACTIVE", HttpStatus.BAD_REQUEST);
         }
 
         const gameModule = this.moduleRegistry.get(
@@ -194,18 +184,14 @@ export class StartMatchService {
           manifest.version !== match.gameVersion ||
           manifest.configVersion !== match.configVersion
         ) {
-          throw new ConflictException(
-            "Game module version does not match the match snapshot.",
-          );
+          throw new ApiMessageException("GAME_MODULE_VERSION_MISMATCH", HttpStatus.CONFLICT);
         }
 
         if (
           match.participants.length < manifest.minPlayers ||
           match.participants.length > manifest.maxPlayers
         ) {
-          throw new BadRequestException(
-            "Participant count does not match game requirements.",
-          );
+          throw new ApiMessageException("PARTICIPANT_COUNT_GAME_REQUIREMENTS", HttpStatus.BAD_REQUEST);
         }
 
         const settings =
@@ -214,9 +200,7 @@ export class StartMatchService {
             : match.config;
 
         if (!isJsonObject(settings)) {
-          throw new BadRequestException(
-            "Match configuration must be a JSON object.",
-          );
+          throw new ApiMessageException("MATCH_CONFIGURATION_INVALID", HttpStatus.BAD_REQUEST);
         }
 
         const context = GameModuleContextFactory.create(match, settings);
@@ -224,11 +208,10 @@ export class StartMatchService {
         const validation = await gameModule.validateStart(context);
 
         if (!validation.valid) {
-          throw new BadRequestException({
-            message:
-              validation.reason ?? "Game cannot be started.",
-            code: validation.code ?? "GAME_START_REJECTED",
-          });
+          if (validation.reason !== null && validation.reason !== undefined) {
+  throw new BadRequestException({ message: validation.reason, code: validation.code ?? "GAME_START_REJECTED" });
+}
+throw new ApiMessageException("GAME_START_REJECTED", HttpStatus.BAD_REQUEST, validation.code ?? "GAME_START_REJECTED");
         }
 
         const initialState =
@@ -239,15 +222,11 @@ export class StartMatchService {
         try {
           serializedState = JSON.stringify(initialState);
         } catch {
-          throw new BadRequestException(
-            "Game module returned an invalid initial state.",
-          );
+          throw new ApiMessageException("GAME_INITIAL_STATE_INVALID", HttpStatus.BAD_REQUEST);
         }
 
         if (serializedState === undefined) {
-          throw new BadRequestException(
-            "Game module must return a JSON-compatible initial state.",
-          );
+          throw new ApiMessageException("GAME_INITIAL_STATE_NOT_JSON_COMPATIBLE", HttpStatus.BAD_REQUEST);
         }
 
         const normalizedState: unknown =

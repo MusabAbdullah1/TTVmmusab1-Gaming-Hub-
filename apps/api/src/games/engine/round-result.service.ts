@@ -2,7 +2,10 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
+  HttpStatus,
 } from "@nestjs/common";
+
+import { ApiMessageException } from "../../common/i18n/api-message.exception";
 
 import { Prisma } from "@hub/database";
 
@@ -62,9 +65,7 @@ export class RoundResultService {
       !Array.isArray(proposal.results) ||
       round.status !== MatchRoundStatus.IN_PROGRESS
     ) {
-      throw new BadRequestException(
-        "Invalid round result proposal or round state.",
-      );
+      throw new ApiMessageException("ROUND_RESULT_PROPOSAL_INVALID", HttpStatus.BAD_REQUEST);
     }
 
     if (
@@ -75,9 +76,7 @@ export class RoundResultService {
       !(now instanceof Date) ||
       !Number.isFinite(now.getTime())
     ) {
-      throw new BadRequestException(
-        "Invalid match, round, or completion timestamp.",
-      );
+      throw new ApiMessageException("ROUND_RESULT_CONTEXT_INVALID", HttpStatus.BAD_REQUEST);
     }
 
     const participantIds = new Set(
@@ -95,9 +94,7 @@ export class RoundResultService {
       ) ||
       participantIds.size !== participants.length
     ) {
-      throw new BadRequestException(
-        "Match participants contain invalid or duplicated data.",
-      );
+      throw new ApiMessageException("ROUND_PARTICIPANTS_INVALID", HttpStatus.BAD_REQUEST);
     }
 
     const received = new Set<string>();
@@ -110,9 +107,7 @@ export class RoundResultService {
         !participantIds.has(result.participantId) ||
         received.has(result.participantId)
       ) {
-        throw new BadRequestException(
-          "Round results contain an unknown or duplicated participant.",
-        );
+        throw new ApiMessageException("ROUND_RESULT_PARTICIPANT_INVALID", HttpStatus.BAD_REQUEST);
       }
 
       received.add(result.participantId);
@@ -125,9 +120,7 @@ export class RoundResultService {
           result.placement < 1 ||
           result.placement > 2_147_483_647
         ) {
-          throw new BadRequestException(
-            "Round placement must be null or a positive 32-bit integer.",
-          );
+          throw new ApiMessageException("ROUND_PLACEMENT_INVALID", HttpStatus.BAD_REQUEST);
         }
       }
 
@@ -152,9 +145,7 @@ export class RoundResultService {
 
     for (let index = 0; index < placements.length; index += 1) {
       if (placements[index] !== index + 1) {
-        throw new BadRequestException(
-          "Round placements must use dense ranking starting at 1.",
-        );
+        throw new ApiMessageException("ROUND_PLACEMENTS_DENSE_RANKING_REQUIRED", HttpStatus.BAD_REQUEST);
       }
     }
 
@@ -180,9 +171,7 @@ export class RoundResultService {
       );
 
       if (!participant) {
-        throw new BadRequestException(
-          "Round result participant was not found.",
-        );
+        throw new ApiMessageException("ROUND_RESULT_PARTICIPANT_NOT_FOUND", HttpStatus.BAD_REQUEST);
       }
 
       const nextScore =

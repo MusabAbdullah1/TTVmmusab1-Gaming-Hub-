@@ -1,7 +1,7 @@
 
 import {
   Controller,
-  BadRequestException,
+  HttpStatus,
   Post,
   Get,
   Body,
@@ -9,6 +9,7 @@ import {
   Param,
 } from "@nestjs/common";
 import { Request } from "express";
+import { ApiMessageException } from "../common/i18n/api-message.exception";
 import { randomUUID } from "node:crypto";
 
 import { RoomsService } from "./rooms.service";
@@ -138,29 +139,23 @@ export class RoomsController {
     ).length;
 
     if (headerCount !== 1) {
-      throw new BadRequestException(
-        "Exactly one Idempotency-Key header is required.",
-      );
+      throw new ApiMessageException("IDEMPOTENCY_KEY_HEADER_COUNT_INVALID", HttpStatus.BAD_REQUEST);
     }
 
     const value = request.headers["idempotency-key"];
 
     if (typeof value !== "string") {
-      throw new BadRequestException(
-        "A valid Idempotency-Key header is required.",
-      );
+      throw new ApiMessageException("IDEMPOTENCY_KEY_HEADER_INVALID", HttpStatus.BAD_REQUEST);
     }
 
     const key = value.trim();
 
     if (!key) {
-      throw new BadRequestException("Idempotency-Key cannot be empty.");
+      throw new ApiMessageException("IDEMPOTENCY_KEY_EMPTY", HttpStatus.BAD_REQUEST);
     }
 
     if (key.length > 128) {
-      throw new BadRequestException(
-        "Idempotency-Key must not exceed 128 characters.",
-      );
+      throw new ApiMessageException("IDEMPOTENCY_KEY_TOO_LONG", HttpStatus.BAD_REQUEST);
     }
 
     return key;

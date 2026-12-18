@@ -1,10 +1,11 @@
 
 import {
   Injectable,
-  ConflictException,
-  BadRequestException,
-  UnauthorizedException,
+  HttpStatus,
+
+
 } from "@nestjs/common";
+import { ApiMessageException } from "../common/i18n/api-message.exception";
 import * as argon2 from "argon2";
 import { randomBytes, createHash } from "node:crypto";
 import { LoginDto } from "./dto/login.dto";
@@ -37,6 +38,26 @@ export class AuthService {
     }
   }
 
+  async verifyUserPassword(
+    userId: string,
+    password: string,
+  ): Promise<boolean> {
+    const identity = await this.prisma.authIdentity.findFirst({
+      where: {
+        userId,
+        provider: "EMAIL",
+      },
+      select: {
+        passwordHash: true,
+      },
+    });
+
+    if (!identity?.passwordHash) {
+      return false;
+    }
+
+    return this.verifyPassword(identity.passwordHash, password);
+  }
   private hashToken(token: string): string {
     return createHash("sha256")
       .update(token)
@@ -64,11 +85,11 @@ export class AuthService {
       ]);
 
     if (existingUser || existingIdentity) {
-      throw new ConflictException("Email is already registered");
+      throw new ApiMessageException("EMAIL_ALREADY_REGISTERED", HttpStatus.CONFLICT);
     }
 
     if (existingUsername) {
-      throw new ConflictException("Username is already taken");
+      throw new ApiMessageException("USERNAME_ALREADY_TAKEN", HttpStatus.CONFLICT);
     }
 
     const passwordHash = await this.hashPassword(data.password);
@@ -113,9 +134,7 @@ export class AuthService {
         "code" in error &&
         error.code === "P2002"
       ) {
-        throw new ConflictException(
-          "Email or username is already taken",
-        );
+        throw new ApiMessageException("EMAIL_OR_USERNAME_ALREADY_TAKEN", HttpStatus.CONFLICT);
       }
 
       throw error;
@@ -125,16 +144,13 @@ export class AuthService {
 
     return {
       success: true,
-      message:
-        "Account created. Please check your email to verify your account.",
+      message: "ACCOUNT_CREATED_CHECK_EMAIL",
     };
   }
 
   async verifyEmail(token: string) {
     if (!token || token.length !== 64) {
-      throw new BadRequestException(
-        "Invalid verification token",
-      );
+      throw new ApiMessageException("INVALID_VERIFICATION_TOKEN", HttpStatus.BAD_REQUEST);
     }
 
     const tokenHash = this.hashToken(token);
@@ -145,9 +161,7 @@ export class AuthService {
       });
 
     if (!verification || verification.status !== "PENDING") {
-      throw new BadRequestException(
-        "Invalid or already used verification link",
-      );
+      throw new ApiMessageException("VERIFICATION_LINK_INVALID", HttpStatus.BAD_REQUEST);
     }
 
     const now = new Date();
@@ -163,9 +177,7 @@ export class AuthService {
         },
       });
 
-      throw new BadRequestException(
-        "Verification link has expired",
-      );
+      throw new ApiMessageException("VERIFICATION_LINK_EXPIRED", HttpStatus.BAD_REQUEST);
     }
 
     await this.prisma.$transaction(async (tx) => {
@@ -184,9 +196,7 @@ export class AuthService {
       });
 
       if (result.count !== 1) {
-        throw new BadRequestException(
-          "Verification link is invalid or expired",
-        );
+        throw new ApiMessageException("VERIFICATION_LINK_INVALID_OR_EXPIRED", HttpStatus.BAD_REQUEST);
       }
 
       await tx.user.update({
@@ -201,7 +211,7 @@ export class AuthService {
 
     return {
       success: true,
-      message: "Email verified successfully",
+      message: "EMAIL_VERIFIED_SUCCESSFULLY",
     };
   }
 
@@ -216,7 +226,7 @@ export class AuthService {
       return {
         success: true,
         message:
-          "If the account needs verification, a new email will be sent.",
+          "VERIFICATION_REQUEST_PROCESSED",
       };
     }
 
@@ -253,7 +263,7 @@ export class AuthService {
 
     return {
       success: true,
-      message: "A new verification email has been sent.",
+      message: "VERIFICATION_EMAIL_RESENT",
     };
   }
 
@@ -277,9 +287,7 @@ export class AuthService {
     const identity = user?.authIdentities[0];
 
     if (!user || !identity?.passwordHash) {
-      throw new UnauthorizedException(
-        "Invalid email or password",
-      );
+      throw new ApiMessageException("INVALID_CREDENTIALS", HttpStatus.UNAUTHORIZED);
     }
 
     const passwordValid = await this.verifyPassword(
@@ -288,15 +296,11 @@ export class AuthService {
     );
 
     if (!passwordValid) {
-      throw new UnauthorizedException(
-        "Invalid email or password",
-      );
+      throw new ApiMessageException("INVALID_CREDENTIALS", HttpStatus.UNAUTHORIZED);
     }
 
     if (!user.emailVerifiedAt) {
-      throw new UnauthorizedException(
-        "Please verify your email before logging in",
-      );
+      throw new ApiMessageException("EMAIL_NOT_VERIFIED", HttpStatus.UNAUTHORIZED);
     }
 
     const token = randomBytes(32).toString("hex");
@@ -335,9 +339,7 @@ export class AuthService {
   });
 
   if (!user) {
-    throw new UnauthorizedException(
-      "User account was not found",
-    );
+    throw new ApiMessageException("USER_NOT_FOUND", HttpStatus.UNAUTHORIZED);
   }
 
   const token = randomBytes(32).toString("hex");
@@ -374,7 +376,7 @@ export class AuthService {
 
   async getCurrentUser(token: string) {
     if (!token) {
-      throw new UnauthorizedException("Session not found");
+      throw new ApiMessageException("SESSION_NOT_FOUND", HttpStatus.UNAUTHORIZED);
     }
 
     const tokenHash = this.hashToken(token);
@@ -415,9 +417,7 @@ export class AuthService {
       (!session.user.emailVerifiedAt &&
         session.user.authIdentities.length === 0)
     ) {
-      throw new UnauthorizedException(
-        "Session is invalid or expired",
-      );
+      throw new ApiMessageException("SESSION_INVALID_OR_EXPIRED", HttpStatus.UNAUTHORIZED);
     }
 
     await this.prisma.authSession.update({
@@ -456,7 +456,7 @@ export class AuthService {
     const genericResponse = {
       success: true,
       message:
-        "If the account exists and is eligible, a password reset email will be sent.",
+        "PASSWORD_RESET_REQUEST_PROCESSED",
     };
 
     if (
@@ -504,7 +504,7 @@ export class AuthService {
 
   async resetPassword(token: string, newPassword: string) {
     if (!token || token.length !== 64) {
-      throw new BadRequestException("Invalid reset token");
+      throw new ApiMessageException("INVALID_RESET_TOKEN", HttpStatus.BAD_REQUEST);
     }
 
     const tokenHash = this.hashToken(token);
@@ -520,9 +520,7 @@ export class AuthService {
       resetToken.usedAt ||
       resetToken.expiresAt <= now
     ) {
-      throw new BadRequestException(
-        "Invalid or expired reset link",
-      );
+      throw new ApiMessageException("RESET_LINK_INVALID_OR_EXPIRED", HttpStatus.BAD_REQUEST);
     }
 
     const passwordHash = await this.hashPassword(newPassword);
@@ -538,9 +536,7 @@ export class AuthService {
       });
 
       if (result.count !== 1) {
-        throw new BadRequestException(
-          "Reset link is invalid or already used",
-        );
+        throw new ApiMessageException("RESET_LINK_INVALID_OR_USED", HttpStatus.BAD_REQUEST);
       }
 
       await tx.authIdentity.updateMany({
@@ -562,7 +558,7 @@ export class AuthService {
 
     return {
       success: true,
-      message: "Password has been reset successfully",
+      message: "PASSWORD_RESET_SUCCESSFULLY",
     };
   }
 
@@ -586,3 +582,5 @@ export class AuthService {
     return { success: true };
   }
 }
+
+

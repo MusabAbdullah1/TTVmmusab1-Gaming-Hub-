@@ -1,10 +1,5 @@
-import {
-  BadRequestException,
-  ConflictException,
-  ForbiddenException,
-  Injectable,
-  NotFoundException,
-} from "@nestjs/common";
+import { BadRequestException, ConflictException, Injectable, HttpStatus } from "@nestjs/common";
+import { ApiMessageException } from "../../common/i18n/api-message.exception";
 
 import { Prisma } from "@hub/database";
 import { randomUUID } from "node:crypto";
@@ -48,7 +43,7 @@ function assertValidIdentity(identity: PlayerIdentity): void {
     typeof identity.displayName !== "string" ||
     !identity.displayName.trim()
   ) {
-    throw new BadRequestException("Invalid player identity.");
+    throw new ApiMessageException("INVALID_PLAYER_IDENTITY", HttpStatus.BAD_REQUEST);
   }
 
   if (identity.type === "ACCOUNT") {
@@ -57,7 +52,7 @@ function assertValidIdentity(identity: PlayerIdentity): void {
       !identity.userId.trim() ||
       identity.guestId !== null
     ) {
-      throw new BadRequestException("Invalid account identity.");
+      throw new ApiMessageException("INVALID_ACCOUNT_IDENTITY", HttpStatus.BAD_REQUEST);
     }
     return;
   }
@@ -68,12 +63,12 @@ function assertValidIdentity(identity: PlayerIdentity): void {
       !identity.guestId.trim() ||
       identity.userId !== null
     ) {
-      throw new BadRequestException("Invalid guest identity.");
+      throw new ApiMessageException("INVALID_GUEST_IDENTITY", HttpStatus.BAD_REQUEST);
     }
     return;
   }
 
-  throw new BadRequestException("Unsupported player identity.");
+  throw new ApiMessageException("UNSUPPORTED_PLAYER_IDENTITY_TYPE", HttpStatus.BAD_REQUEST);
 }
 function normalizeJson(value: unknown, fieldName: string): unknown {
   let serialized: string | undefined;
@@ -112,7 +107,7 @@ export class StartRoundService {
     assertValidIdentity(identity);
 
     if (!matchId?.trim()) {
-      throw new BadRequestException("Match ID is required.");
+      throw new ApiMessageException("MATCH_ID_REQUIRED", HttpStatus.BAD_REQUEST);
     }
 
     const command: EngineCommand<StartRoundPayload> = {
@@ -141,13 +136,11 @@ export class StartRoundService {
         });
 
         if (!matchReference) {
-          throw new NotFoundException("Match not found.");
+          throw new ApiMessageException("MATCH_NOT_FOUND", HttpStatus.NOT_FOUND);
         }
 
         if (!matchReference.roomId) {
-          throw new BadRequestException(
-            "Match has no room associated with it.",
-          );
+          throw new ApiMessageException("MATCH_HAS_NO_ROOM", HttpStatus.BAD_REQUEST);
         }
 
         const lockedRooms = await tx.$queryRaw<Array<{ id: string }>>`
@@ -158,7 +151,7 @@ export class StartRoundService {
         `;
 
         if (lockedRooms.length !== 1) {
-          throw new NotFoundException("Room not found.");
+          throw new ApiMessageException("ROOM_NOT_FOUND", HttpStatus.NOT_FOUND);
         }
 
         const lockedMatches = await tx.$queryRaw<Array<{ id: string }>>`
@@ -169,7 +162,7 @@ export class StartRoundService {
         `;
 
         if (lockedMatches.length !== 1) {
-          throw new NotFoundException("Match not found.");
+          throw new ApiMessageException("MATCH_NOT_FOUND", HttpStatus.NOT_FOUND);
         }
 
         const match = await tx.gameMatch.findUnique({
@@ -189,7 +182,7 @@ export class StartRoundService {
         });
 
         if (!match) {
-          throw new NotFoundException("Match not found.");
+          throw new ApiMessageException("MATCH_NOT_FOUND", HttpStatus.NOT_FOUND);
         }
 
         if (match.roomId !== matchReference.roomId) {
@@ -199,15 +192,11 @@ export class StartRoundService {
         }
 
         if (match.status !== MatchStatus.IN_PROGRESS) {
-          throw new ConflictException(
-            "Only an IN_PROGRESS match can start a round.",
-          );
+          throw new ApiMessageException("MATCH_NOT_IN_PROGRESS_FOR_ROUND_START", HttpStatus.CONFLICT);
         }
 
         if (!match.room) {
-          throw new BadRequestException(
-            "Match has no room associated with it.",
-          );
+          throw new ApiMessageException("MATCH_HAS_NO_ROOM", HttpStatus.BAD_REQUEST);
         }
 
         const host = match.room.players.find((player) =>
@@ -217,9 +206,7 @@ export class StartRoundService {
         );
 
         if (!host || match.room.hostPlayerId !== host.id) {
-          throw new ForbiddenException(
-            "Only the room host can start a round.",
-          );
+          throw new ApiMessageException("ONLY_ROOM_HOST_CAN_START_ROUND", HttpStatus.FORBIDDEN);
         }
 
         const orderedRounds = [...match.rounds].sort(
@@ -230,24 +217,18 @@ export class StartRoundService {
           const round = orderedRounds[index];
 
           if (round.roundNumber !== index + 1) {
-            throw new ConflictException(
-              "Match rounds contain a numbering gap.",
-            );
+            throw new ApiMessageException("MATCH_ROUND_NUMBERING_GAP", HttpStatus.CONFLICT);
           }
 
           if (round.status === MatchRoundStatus.IN_PROGRESS) {
-            throw new ConflictException(
-              "A round is already in progress.",
-            );
+            throw new ApiMessageException("ROUND_ALREADY_IN_PROGRESS", HttpStatus.CONFLICT);
           }
 
           if (
             round.status !== MatchRoundStatus.COMPLETED &&
             round.status !== MatchRoundStatus.SKIPPED
           ) {
-            throw new ConflictException(
-              "All previous rounds must be COMPLETED or SKIPPED.",
-            );
+            throw new ApiMessageException("PREVIOUS_ROUNDS_NOT_COMPLETED", HttpStatus.CONFLICT);
           }
         }
 
@@ -265,18 +246,14 @@ export class StartRoundService {
           manifest.version !== match.gameVersion ||
           manifest.configVersion !== match.configVersion
         ) {
-          throw new ConflictException(
-            "Game module version does not match the match snapshot.",
-          );
+          throw new ApiMessageException("GAME_MODULE_VERSION_MISMATCH", HttpStatus.CONFLICT);
         }
 
         const settings =
           match.config === null ? {} : match.config;
 
         if (!isJsonObject(settings)) {
-          throw new BadRequestException(
-            "Match configuration must be a JSON object.",
-          );
+          throw new ApiMessageException("MATCH_CONFIGURATION_INVALID", HttpStatus.BAD_REQUEST);
         }
 
         const context = GameModuleContextFactory.create(
@@ -290,11 +267,10 @@ export class StartRoundService {
         );
 
         if (!validation.valid) {
-          throw new BadRequestException({
-            message:
-              validation.reason ?? "Round cannot be started.",
-            code: validation.code ?? "ROUND_START_REJECTED",
-          });
+          if (validation.reason !== null && validation.reason !== undefined) {
+  throw new BadRequestException({ message: validation.reason, code: validation.code ?? "ROUND_START_REJECTED" });
+}
+throw new ApiMessageException("ROUND_START_REJECTED", HttpStatus.BAD_REQUEST, validation.code ?? "ROUND_START_REJECTED");
         }
 
         const proposal = await gameModule.createRoundInitialState(
@@ -307,9 +283,7 @@ export class StartRoundService {
           typeof proposal !== "object" ||
           !("gameState" in proposal)
         ) {
-          throw new BadRequestException(
-            "Game module returned an invalid round proposal.",
-          );
+          throw new ApiMessageException("ROUND_START_PROPOSAL_INVALID", HttpStatus.BAD_REQUEST);
         }
 
         if (
@@ -320,9 +294,7 @@ export class StartRoundService {
             proposal.durationMs > 30 * 24 * 60 * 60 * 1_000
           )
         ) {
-          throw new BadRequestException(
-            "Game module returned an invalid round duration.",
-          );
+          throw new ApiMessageException("ROUND_DURATION_INVALID", HttpStatus.BAD_REQUEST);
         }
 
         const normalizedState = normalizeJson(
@@ -334,9 +306,7 @@ export class StartRoundService {
 
         if (proposal.metadata !== undefined) {
           if (!isJsonObject(proposal.metadata)) {
-            throw new BadRequestException(
-              "Round metadata must be a JSON object.",
-            );
+            throw new ApiMessageException("INVALID_ROUND_METADATA", HttpStatus.BAD_REQUEST);
           }
 
           normalizedMetadata = normalizeJson(

@@ -1,11 +1,10 @@
 
 import {
   BadRequestException,
-  ConflictException,
-  ForbiddenException,
   Injectable,
-  NotFoundException,
+  HttpStatus,
 } from "@nestjs/common";
+import { ApiMessageException } from "../../common/i18n/api-message.exception";
 
 import { Prisma } from "@hub/database";
 import { randomUUID } from "node:crypto";
@@ -48,7 +47,7 @@ export class MatchCreationService {
     const normalizedCode = roomCode.trim().toUpperCase();
 
     if (!normalizedCode) {
-      throw new BadRequestException("Room code is required.");
+      throw new ApiMessageException("ROOM_CODE_REQUIRED", HttpStatus.BAD_REQUEST);
     }
 
     const command: EngineCommand<CreateMatchPayload> = {
@@ -95,13 +94,11 @@ export class MatchCreationService {
         });
 
         if (!room) {
-          throw new NotFoundException("Room not found.");
+          throw new ApiMessageException("ROOM_NOT_FOUND", HttpStatus.NOT_FOUND);
         }
 
         if (room.status !== "LOBBY") {
-          throw new ConflictException(
-            "Room is not available for match creation.",
-          );
+          throw new ApiMessageException("ROOM_NOT_AVAILABLE_FOR_MATCH_CREATION", HttpStatus.CONFLICT);
         }
 
         const host = room.players.find((player) =>
@@ -111,25 +108,19 @@ export class MatchCreationService {
         );
 
         if (!host || room.hostPlayerId !== host.id) {
-          throw new ForbiddenException(
-            "Only the current room host can create a match.",
-          );
+          throw new ApiMessageException("ONLY_ROOM_HOST_CAN_CREATE_MATCH", HttpStatus.FORBIDDEN);
         }
 
         if (!room.game.enabled) {
-          throw new BadRequestException("Game is disabled.");
+          throw new ApiMessageException("GAME_DISABLED", HttpStatus.BAD_REQUEST);
         }
 
         if (room.players.length === 0) {
-          throw new BadRequestException(
-            "A match requires participants.",
-          );
+          throw new ApiMessageException("MATCH_REQUIRES_PARTICIPANTS", HttpStatus.BAD_REQUEST);
         }
 
         if (room.players.some((player) => !player.isReady)) {
-          throw new BadRequestException(
-            "All participants must be ready.",
-          );
+          throw new ApiMessageException("ALL_PARTICIPANTS_MUST_BE_READY", HttpStatus.BAD_REQUEST);
         }
 
         const gameVersion = room.game.currentVersion;
@@ -139,9 +130,7 @@ export class MatchCreationService {
           !gameVersion.publishedAt ||
           gameVersion.gameId !== room.gameId
         ) {
-          throw new BadRequestException(
-            "The game has no valid published version.",
-          );
+          throw new ApiMessageException("GAME_PUBLISHED_VERSION_INVALID", HttpStatus.BAD_REQUEST);
         }
 
         const gameModule = this.moduleRegistry.get(
@@ -156,9 +145,7 @@ export class MatchCreationService {
           manifest.version !== gameVersion.version ||
           manifest.configVersion !== gameVersion.configVersion
         ) {
-          throw new ConflictException(
-            "Registered game module does not match the published version.",
-          );
+          throw new ApiMessageException("REGISTERED_GAME_MODULE_VERSION_MISMATCH", HttpStatus.CONFLICT);
         }
 
         const gameSettings = room.settings ?? {};
@@ -167,10 +154,7 @@ export class MatchCreationService {
           typeof gameSettings !== "object" ||
           Array.isArray(gameSettings)
         ) {
-          throw new BadRequestException({
-            message: "Game settings must be a JSON object.",
-            code: "INVALID_GAME_CONFIG",
-          });
+          throw new ApiMessageException("GAME_SETTINGS_MUST_BE_OBJECT", HttpStatus.BAD_REQUEST, "INVALID_GAME_CONFIG");
         }
 
         const configValidation = await gameModule.validateConfig(
@@ -178,28 +162,21 @@ export class MatchCreationService {
         );
 
         if (!configValidation.valid) {
-          throw new BadRequestException({
-            message:
-              configValidation.reason ??
-              "Game configuration is invalid.",
-            code:
-              configValidation.code ?? "INVALID_GAME_CONFIG",
-          });
+          if (configValidation.reason !== null && configValidation.reason !== undefined) {
+  throw new BadRequestException({ message: configValidation.reason, code: configValidation.code ?? "INVALID_GAME_CONFIG" });
+}
+throw new ApiMessageException("GAME_CONFIGURATION_INVALID", HttpStatus.BAD_REQUEST, configValidation.code ?? "INVALID_GAME_CONFIG");
         }
 
         if (
           room.players.length < manifest.minPlayers ||
           room.players.length > manifest.maxPlayers
         ) {
-          throw new BadRequestException(
-            "Participant count does not match game requirements.",
-          );
+          throw new ApiMessageException("PARTICIPANT_COUNT_GAME_REQUIREMENTS", HttpStatus.BAD_REQUEST);
         }
 
         if (room.players.length > room.maxPlayers) {
-          throw new BadRequestException(
-            "Participant count exceeds room capacity.",
-          );
+          throw new ApiMessageException("ROOM_PARTICIPANT_COUNT_EXCEEDS_CAPACITY", HttpStatus.BAD_REQUEST);
         }
 
         const existingMatch = await tx.gameMatch.findFirst({
@@ -216,18 +193,14 @@ export class MatchCreationService {
         });
 
         if (existingMatch) {
-          throw new ConflictException(
-            "This room already has an active match.",
-          );
+          throw new ApiMessageException("ROOM_ALREADY_HAS_ACTIVE_MATCH", HttpStatus.CONFLICT);
         }
 
         const participants = room.players.map((player) => {
           if (
             Boolean(player.userId) === Boolean(player.guestId)
           ) {
-            throw new BadRequestException(
-              "A room participant must have exactly one identity.",
-            );
+            throw new ApiMessageException("ROOM_PARTICIPANT_IDENTITY_INVALID", HttpStatus.BAD_REQUEST);
           }
 
           return {

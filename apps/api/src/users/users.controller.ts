@@ -1,16 +1,15 @@
-import {
+﻿import {
   Controller,
   Get,
+  HttpStatus,
+  Query,
   Param,
-  NotFoundException,
   Put,
   Post,
   Body,
   Req,
-  UnauthorizedException,
   UploadedFile,
   UseInterceptors,
-  BadRequestException,
 } from "@nestjs/common";
 
 import { Request } from "express";
@@ -20,14 +19,17 @@ import { randomUUID } from "crypto";
 import * as path from "path";
 
 import { UsersService } from "./users.service";
+import { StatisticsService } from "./statistics.service";
 import { UpdateProfileDto } from "./dto/update-profile.dto";
 import { AuthService } from "../auth/auth.service";
+import { ApiMessageException } from "../common/i18n/api-message.exception";
 
 @Controller("users")
 export class UsersController {
   constructor(
     private readonly usersService: UsersService,
     private readonly authService: AuthService,
+    private readonly statisticsService: StatisticsService,
   ) {}
 
   private getToken(request: Request): string {
@@ -39,7 +41,7 @@ export class UsersController {
       .find((cookie) => cookie.startsWith("auth_session="));
 
     if (!authCookie) {
-      throw new UnauthorizedException("Session not found");
+      throw new ApiMessageException("SESSION_NOT_FOUND", HttpStatus.UNAUTHORIZED);
     }
 
     return decodeURIComponent(
@@ -47,12 +49,107 @@ export class UsersController {
     );
   }
 
+  @Get("me/statistics")
+  async getMyStatistics(
+    @Req() request: Request,
+    @Query("period") period = "all",
+    @Query("gameId") gameId?: string,
+  ) {
+    const token = this.getToken(request);
+    const currentUser = await this.authService.getCurrentUser(token);
+    return this.statisticsService.getUserStatistics(
+      currentUser.user.id,
+      period,
+      gameId,
+    );
+  }
+
+  @Get("me/statistics/summary")
+  async getMyStatisticsSummary(
+    @Req() request: Request,
+    @Query("period") period = "all",
+  ) {
+    const token = this.getToken(request);
+    const currentUser = await this.authService.getCurrentUser(token);
+    return this.statisticsService.getStatisticsSummary(
+      currentUser.user.id,
+      period,
+    );
+  }
+
+  @Get("me/statistics/games")
+  async getMyGameStatistics(
+    @Req() request: Request,
+    @Query("period") period = "all",
+  ) {
+    const token = this.getToken(request);
+    const currentUser = await this.authService.getCurrentUser(token);
+    return this.statisticsService.getGameStatistics(
+      currentUser.user.id,
+      period,
+    );
+  }
+
+  @Get("me/statistics/charts")
+  async getMyStatisticsCharts(
+    @Req() request: Request,
+    @Query("period") period = "all",
+    @Query("gameId") gameId?: string,
+  ) {
+    const token = this.getToken(request);
+    const currentUser = await this.authService.getCurrentUser(token);
+    return this.statisticsService.getStatisticsCharts(
+      currentUser.user.id,
+      period,
+      gameId,
+    );
+  }
+
+  @Get("me/statistics/matches")
+  async getMyMatchHistory(
+    @Req() request: Request,
+    @Query("period") period = "all",
+    @Query("gameId") gameId?: string,
+    @Query("outcome") outcome = "all",
+    @Query("order") order = "newest",
+    @Query("cursor") cursor?: string,
+    @Query("limit") limit?: string,
+  ) {
+    const token = this.getToken(request);
+    const currentUser = await this.authService.getCurrentUser(token);
+    return this.statisticsService.getMatchHistory(
+      currentUser.user.id,
+      {
+        period,
+        gameId,
+        outcome,
+        order,
+        cursor,
+        limit: limit ? Number(limit) : undefined,
+      },
+    );
+  }
+
+  @Get("me/statistics/games/:gameId")
+  async getMyGameDetails(
+    @Req() request: Request,
+    @Param("gameId") gameId: string,
+    @Query("period") period = "all",
+  ) {
+    const token = this.getToken(request);
+    const currentUser = await this.authService.getCurrentUser(token);
+    return this.statisticsService.getGameDetails(
+      currentUser.user.id,
+      gameId,
+      period,
+    );
+  }
   @Get(":id")
   async findById(@Param("id") id: string) {
     const user = await this.usersService.findById(id);
 
     if (!user) {
-      throw new NotFoundException("User not found");
+      throw new ApiMessageException("USER_NOT_FOUND", HttpStatus.NOT_FOUND);
     }
 
     return user;
@@ -95,9 +192,7 @@ export class UsersController {
 
         if (!allowedTypes.includes(file.mimetype)) {
           return callback(
-            new BadRequestException(
-              "يسمح فقط بصور JPG وPNG وWEBP وGIF",
-            ),
+            new ApiMessageException("INVALID_IMAGE_TYPE", HttpStatus.BAD_REQUEST),
             false,
           );
         }
@@ -112,11 +207,11 @@ export class UsersController {
     @Body("type") type: string,
   ) {
     if (!file) {
-      throw new BadRequestException("يرجى اختيار صورة");
+      throw new ApiMessageException("IMAGE_REQUIRED", HttpStatus.BAD_REQUEST);
     }
 
     if (type !== "avatar" && type !== "cover") {
-      throw new BadRequestException("نوع الصورة غير صحيح");
+      throw new ApiMessageException("INVALID_IMAGE_PURPOSE", HttpStatus.BAD_REQUEST);
     }
 
     const token = this.getToken(request);
@@ -143,3 +238,6 @@ export class UsersController {
     };
   }
 }
+
+
+

@@ -5,11 +5,13 @@ import {
   Get,
   Delete,
   Query,
-  BadRequestException,
+  HttpStatus,
+
   Res,
   Req,
 } from "@nestjs/common";
 
+import { ApiMessageException } from "../common/i18n/api-message.exception";
 import { AuthService } from "./auth.service";
 import { RegisterDto } from "./dto/register.dto";
 import { ResendVerificationDto } from "./dto/resend-verification.dto";
@@ -35,9 +37,7 @@ export class AuthController {
   @Get("verify-email")
   verifyEmail(@Query("token") token: string) {
     if (!token) {
-      throw new BadRequestException(
-        "Verification token is required",
-      );
+      throw new ApiMessageException("VERIFICATION_TOKEN_REQUIRED", HttpStatus.BAD_REQUEST);
     }
 
     return this.authService.verifyEmail(token);

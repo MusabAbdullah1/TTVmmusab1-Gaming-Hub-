@@ -1,11 +1,6 @@
 
-import {
-  Injectable,
-  NotFoundException,
-  ForbiddenException,
-  BadRequestException,
-  ConflictException,
-} from "@nestjs/common";
+import { Injectable, HttpStatus } from "@nestjs/common";
+import { ApiMessageException } from "../common/i18n/api-message.exception";
 import { Prisma } from "@hub/database";
 import { PrismaService } from "../database/prisma.service";
 import { CreateRoomDto } from "./dto/create-room.dto";
@@ -47,7 +42,7 @@ export class RoomsService {
     });
 
     if (!room) {
-      throw new NotFoundException("الغرفة غير موجودة");
+      throw new ApiMessageException("ROOM_NOT_FOUND", HttpStatus.NOT_FOUND);
     }
 
     const player = room.players.find((item) =>
@@ -55,7 +50,7 @@ export class RoomsService {
     );
 
     if (!player) {
-      throw new ForbiddenException("أنت لست عضواً في هذه الغرفة");
+      throw new ApiMessageException("ROOM_MEMBERSHIP_REQUIRED", HttpStatus.FORBIDDEN);
     }
 
     return {
@@ -87,7 +82,7 @@ export class RoomsService {
       });
 
       if (!room) {
-        throw new NotFoundException("الغرفة غير موجودة");
+        throw new ApiMessageException("ROOM_NOT_FOUND", HttpStatus.NOT_FOUND);
       }
 
       const player = room.players.find((item) =>
@@ -95,7 +90,7 @@ export class RoomsService {
       );
 
       if (!player) {
-        throw new ForbiddenException("أنت لست عضواً في هذه الغرفة");
+        throw new ApiMessageException("ROOM_MEMBERSHIP_REQUIRED", HttpStatus.FORBIDDEN);
       }
 
       const remainingPlayers = room.players.filter(
@@ -124,7 +119,7 @@ export class RoomsService {
 
       return {
         success: true,
-        message: "تمت مغادرة الغرفة",
+        message: "ROOM_LEFT_SUCCESSFULLY",
       };
     });
   }
@@ -144,7 +139,7 @@ export class RoomsService {
       });
 
       if (!room) {
-        throw new NotFoundException("الغرفة غير موجودة");
+        throw new ApiMessageException("ROOM_NOT_FOUND", HttpStatus.NOT_FOUND);
       }
 
       const host = room.players.find((player) =>
@@ -152,11 +147,11 @@ export class RoomsService {
       );
 
       if (!host || room.hostPlayerId !== host.id) {
-        throw new ForbiddenException("هذه الصلاحية لمسؤول الغرفة فقط");
+        throw new ApiMessageException("ROOM_HOST_PERMISSION_REQUIRED", HttpStatus.FORBIDDEN);
       }
 
       if (playerId === host.id) {
-        throw new BadRequestException("لا يمكنك طرد نفسك");
+        throw new ApiMessageException("ROOM_SELF_KICK_FORBIDDEN", HttpStatus.BAD_REQUEST);
       }
 
       const target = room.players.find(
@@ -164,7 +159,7 @@ export class RoomsService {
       );
 
       if (!target) {
-        throw new NotFoundException("اللاعب غير موجود في الغرفة");
+        throw new ApiMessageException("ROOM_PLAYER_NOT_FOUND", HttpStatus.NOT_FOUND);
       }
 
       await tx.roomPlayer.delete({
@@ -173,7 +168,7 @@ export class RoomsService {
 
       return {
         success: true,
-        message: "تم طرد اللاعب من الغرفة",
+        message: "PLAYER_KICKED_FROM_ROOM_SUCCESSFULLY",
       };
     });
   }
@@ -187,11 +182,11 @@ export class RoomsService {
       });
 
       if (!room) {
-        throw new NotFoundException("الغرفة غير موجودة");
+        throw new ApiMessageException("ROOM_NOT_FOUND", HttpStatus.NOT_FOUND);
       }
 
       if (room.status !== "LOBBY") {
-        throw new BadRequestException("لا يمكن تغيير الجاهزية الآن");
+        throw new ApiMessageException("ROOM_READY_CHANGE_NOT_ALLOWED", HttpStatus.BAD_REQUEST);
       }
 
       const player = room.players.find((item) =>
@@ -199,7 +194,7 @@ export class RoomsService {
       );
 
       if (!player) {
-        throw new ForbiddenException("أنت لست عضواً في هذه الغرفة");
+        throw new ApiMessageException("ROOM_MEMBERSHIP_REQUIRED", HttpStatus.FORBIDDEN);
       }
 
       const updatedPlayer = await tx.roomPlayer.update({
@@ -227,11 +222,11 @@ export class RoomsService {
     });
 
     if (!game || !game.enabled) {
-      throw new NotFoundException("اللعبة غير موجودة أو غير مفعّلة");
+      throw new ApiMessageException("GAME_NOT_FOUND_OR_DISABLED", HttpStatus.NOT_FOUND);
     }
 
     if (data.maxPlayers < 2 || data.maxPlayers > 12) {
-      throw new BadRequestException("عدد اللاعبين يجب أن يكون بين 2 و12");
+      throw new ApiMessageException("ROOM_PLAYER_COUNT_INVALID", HttpStatus.BAD_REQUEST);
     }
 
     const roomCode = this.generateRoomCode();
@@ -308,7 +303,7 @@ export class RoomsService {
     });
 
     if (!room) {
-      throw new NotFoundException("Room not found.");
+      throw new ApiMessageException("ROOM_NOT_FOUND", HttpStatus.NOT_FOUND);
     }
 
     return {
@@ -329,11 +324,11 @@ export class RoomsService {
       });
 
       if (!room) {
-        throw new NotFoundException("الغرفة غير موجودة");
+        throw new ApiMessageException("ROOM_NOT_FOUND", HttpStatus.NOT_FOUND);
       }
 
       if (room.status !== "LOBBY") {
-        throw new BadRequestException("الغرفة لا تستقبل لاعبين حاليًا");
+        throw new ApiMessageException("ROOM_NOT_ACCEPTING_PLAYERS", HttpStatus.BAD_REQUEST);
       }
 
       const existingPlayer = room.players.find((player) =>
@@ -348,7 +343,7 @@ export class RoomsService {
       }
 
       if (room.players.length >= room.maxPlayers) {
-        throw new BadRequestException("الغرفة مكتملة");
+        throw new ApiMessageException("ROOM_FULL", HttpStatus.BAD_REQUEST);
       }
 
       const player = await tx.roomPlayer.create({
@@ -379,7 +374,7 @@ export class RoomsService {
     const normalizedCode = code.trim().toUpperCase();
 
     if (!normalizedCode) {
-      throw new BadRequestException("Room code is required.");
+      throw new ApiMessageException("ROOM_CODE_REQUIRED", HttpStatus.BAD_REQUEST);
     }
 
     const room = await this.prisma.gameRoom.findUnique({
@@ -388,7 +383,7 @@ export class RoomsService {
     });
 
     if (!room) {
-      throw new NotFoundException("Room not found.");
+      throw new ApiMessageException("ROOM_NOT_FOUND", HttpStatus.NOT_FOUND);
     }
 
     const matches = await this.prisma.gameMatch.findMany({
@@ -404,15 +399,11 @@ export class RoomsService {
     });
 
     if (matches.length === 0) {
-      throw new NotFoundException(
-        "No active match exists for this room.",
-      );
+      throw new ApiMessageException("ROOM_ACTIVE_MATCH_NOT_FOUND", HttpStatus.NOT_FOUND);
     }
 
     if (matches.length > 1) {
-      throw new ConflictException(
-        "Multiple active matches exist for this room.",
-      );
+      throw new ApiMessageException("ROOM_MULTIPLE_ACTIVE_MATCHES", HttpStatus.CONFLICT);
     }
 
     return matches[0].id;
@@ -475,7 +466,7 @@ export class RoomsService {
     const normalizedCode = code.trim().toUpperCase();
 
     if (!normalizedCode) {
-      throw new BadRequestException("Room code is required.");
+      throw new ApiMessageException("ROOM_CODE_REQUIRED", HttpStatus.BAD_REQUEST);
     }
 
     const room = await this.prisma.gameRoom.findUnique({
@@ -484,7 +475,7 @@ export class RoomsService {
     });
 
     if (!room) {
-      throw new NotFoundException("Room not found.");
+      throw new ApiMessageException("ROOM_NOT_FOUND", HttpStatus.NOT_FOUND);
     }
 
     const match = await this.prisma.gameMatch.findFirst({
@@ -506,9 +497,7 @@ export class RoomsService {
     });
 
     if (!match) {
-      throw new NotFoundException(
-        "No active match exists for this room.",
-      );
+      throw new ApiMessageException("ROOM_ACTIVE_MATCH_NOT_FOUND", HttpStatus.NOT_FOUND);
     }
 
     const result = await this.abandonMatchService.abandon(

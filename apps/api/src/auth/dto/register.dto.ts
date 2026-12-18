@@ -15,10 +15,7 @@ export class RegisterDto {
   @IsString()
   @MinLength(3)
   @MaxLength(20)
-  @Matches(/^[a-z][a-z0-9_]*$/, {
-    message:
-      "Username must start with a lowercase letter and contain only lowercase letters, numbers, and underscores",
-  })
+  @Matches(/^[a-z][a-z0-9_]*$/, { context: { translationKey: "matchesRegistrationUsername" } })
   username!: string;
 
   @IsEmail()
@@ -28,9 +25,6 @@ export class RegisterDto {
   @IsString()
   @MinLength(10)
   @MaxLength(128)
-  @Matches(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).+$/, {
-    message:
-      "Password must contain uppercase, lowercase, and a number",
-  })
+  @Matches(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).+$/, { context: { translationKey: "matchesPassword" } })
   password!: string;
 }

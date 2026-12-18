@@ -3,8 +3,9 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
-  NotFoundException,
+  HttpStatus,
 } from "@nestjs/common";
+import { ApiMessageException } from "../../common/i18n/api-message.exception";
 
 import {
   MatchTimerEventType as DbTimerEventType,
@@ -56,11 +57,11 @@ export class TimerService {
     this.validateDuration(request.durationMs);
 
     if (!Object.values(TimerType).includes(request.type)) {
-      throw new BadRequestException("Unsupported timer type.");
+      throw new ApiMessageException("UNSUPPORTED_TIMER_TYPE", HttpStatus.BAD_REQUEST);
     }
 
     if (request.type === TimerType.ROUND_TIMER && !request.roundId) {
-      throw new BadRequestException("ROUND_TIMER requires a roundId.");
+      throw new ApiMessageException("ROUND_TIMER_REQUIRES_ROUND_ID", HttpStatus.BAD_REQUEST);
     }
 
     if (
@@ -81,7 +82,7 @@ export class TimerService {
     });
 
     if (!match) {
-      throw new NotFoundException("Match not found.");
+      throw new ApiMessageException("MATCH_NOT_FOUND", HttpStatus.NOT_FOUND);
     }
 
     const gameModule = this.moduleRegistry.get(
@@ -105,18 +106,14 @@ export class TimerService {
       });
 
       if (!round) {
-        throw new BadRequestException(
-          "The selected round does not belong to this match.",
-        );
+        throw new ApiMessageException("TIMER_ROUND_NOT_IN_MATCH", HttpStatus.BAD_REQUEST);
       }
 
       if (
         request.type === TimerType.ROUND_TIMER &&
         round.status !== MatchRoundStatus.IN_PROGRESS
       ) {
-        throw new ConflictException(
-          "A round timer can only be started for an IN_PROGRESS round.",
-        );
+        throw new ApiMessageException("ROUND_TIMER_REQUIRES_ACTIVE_ROUND", HttpStatus.CONFLICT);
       }
     }
 
@@ -130,9 +127,7 @@ export class TimerService {
       });
 
       if (!participant) {
-        throw new BadRequestException(
-          "The selected participant does not belong to this match.",
-        );
+        throw new ApiMessageException("TIMER_PARTICIPANT_NOT_IN_MATCH", HttpStatus.BAD_REQUEST);
       }
     }
 
@@ -148,9 +143,7 @@ export class TimerService {
       });
 
       if (existingTimer) {
-        throw new ConflictException(
-          "An active reconnect timer already exists for this participant.",
-        );
+        throw new ApiMessageException("ACTIVE_RECONNECT_TIMER_EXISTS", HttpStatus.CONFLICT);
       }
     }
 
@@ -256,7 +249,7 @@ export class TimerService {
       !(occurredAt instanceof Date) ||
       !Number.isFinite(occurredAt.getTime())
     ) {
-      throw new BadRequestException("Invalid timer cancellation timestamp.");
+      throw new ApiMessageException("INVALID_TIMER_CANCELLATION_TIMESTAMP", HttpStatus.BAD_REQUEST);
     }
 
     const timers = await tx.matchTimer.findMany({
@@ -314,9 +307,7 @@ export class TimerService {
       const timer = await this.getTimer(tx, request);
 
       if (timer.status !== TimerStatus.RUNNING || !timer.endsAt) {
-        throw new ConflictException(
-          "Only a running timer can be paused.",
-        );
+        throw new ApiMessageException("TIMER_NOT_RUNNING", HttpStatus.CONFLICT);
       }
 
       const now = new Date();
@@ -326,9 +317,7 @@ export class TimerService {
       );
 
       if (remainingMs === 0) {
-        throw new ConflictException(
-          "The timer has already expired and cannot be paused.",
-        );
+        throw new ApiMessageException("TIMER_ALREADY_EXPIRED_CANNOT_PAUSE", HttpStatus.CONFLICT);
       }
 
       const update = await tx.matchTimer.updateMany({
@@ -379,9 +368,7 @@ export class TimerService {
         timer.remainingMs === null ||
         timer.remainingMs <= 0
       ) {
-        throw new ConflictException(
-          "Only a paused timer with remaining time can be resumed.",
-        );
+        throw new ApiMessageException("TIMER_NOT_PAUSED_WITH_REMAINING_TIME", HttpStatus.CONFLICT);
       }
 
       const now = new Date();
@@ -438,9 +425,7 @@ export class TimerService {
         timer.status !== TimerStatus.RUNNING &&
         timer.status !== TimerStatus.PAUSED
       ) {
-        throw new ConflictException(
-          "Only running or paused timers can be extended.",
-        );
+        throw new ApiMessageException("TIMER_NOT_EXTENDABLE", HttpStatus.CONFLICT);
       }
 
       const nextDuration =
@@ -452,9 +437,7 @@ export class TimerService {
 
       if (timer.status === TimerStatus.RUNNING) {
         if (!timer.endsAt || timer.endsAt.getTime() <= now.getTime()) {
-          throw new ConflictException(
-            "An expired timer cannot be extended.",
-          );
+          throw new ApiMessageException("EXPIRED_TIMER_CANNOT_EXTEND", HttpStatus.CONFLICT);
         }
 
         const endsAt = new Date(
@@ -495,9 +478,7 @@ export class TimerService {
       }
 
       if (timer.remainingMs === null || timer.remainingMs <= 0) {
-        throw new ConflictException(
-          "Paused timer has no remaining time.",
-        );
+        throw new ApiMessageException("PAUSED_TIMER_NO_REMAINING_TIME", HttpStatus.CONFLICT);
       }
 
       const remainingMs =
@@ -550,9 +531,7 @@ export class TimerService {
         timer.status !== TimerStatus.RUNNING &&
         timer.status !== TimerStatus.PAUSED
       ) {
-        throw new ConflictException(
-          "Only scheduled, running or paused timers can be cancelled.",
-        );
+        throw new ApiMessageException("TIMER_NOT_CANCELLABLE", HttpStatus.CONFLICT);
       }
 
       const now = new Date();
@@ -617,7 +596,7 @@ export class TimerService {
     });
 
     if (!timer) {
-      throw new NotFoundException("Timer not found.");
+      throw new ApiMessageException("TIMER_NOT_FOUND", HttpStatus.NOT_FOUND);
     }
 
     return timer;
@@ -635,7 +614,7 @@ export class TimerService {
     `;
 
     if (lockedMatches.length === 0) {
-      throw new NotFoundException("Match not found.");
+      throw new ApiMessageException("MATCH_NOT_FOUND", HttpStatus.NOT_FOUND);
     }
 
     const match = await tx.gameMatch.findUnique({
@@ -644,13 +623,11 @@ export class TimerService {
     });
 
     if (!match) {
-      throw new NotFoundException("Match not found.");
+      throw new ApiMessageException("MATCH_NOT_FOUND", HttpStatus.NOT_FOUND);
     }
 
     if (match.status !== MatchStatus.IN_PROGRESS) {
-      throw new ConflictException(
-        "Timer operations are only allowed while the match is active.",
-      );
+      throw new ApiMessageException("TIMER_OPERATIONS_REQUIRE_ACTIVE_MATCH", HttpStatus.CONFLICT);
     }
   }
 
@@ -673,9 +650,7 @@ export class TimerService {
       durationMs < 1 ||
       durationMs > MAX_TIMER_DURATION_MS
     ) {
-      throw new BadRequestException(
-        "Timer duration must be a positive safe integer no greater than 30 days.",
-      );
+      throw new ApiMessageException("TIMER_DURATION_INVALID", HttpStatus.BAD_REQUEST);
     }
   }
 

@@ -1,10 +1,5 @@
-﻿import {
-  BadRequestException,
-  ConflictException,
-  ForbiddenException,
-  Injectable,
-  NotFoundException,
-} from "@nestjs/common";
+import { ConflictException, Injectable, HttpStatus } from "@nestjs/common";
+import { ApiMessageException } from "../../common/i18n/api-message.exception";
 
 import { Prisma } from "@hub/database";
 import { randomUUID } from "node:crypto";
@@ -83,27 +78,21 @@ export class AbandonMatchService {
     abandonedAt = new Date(),
   ) {
     if (!reason?.trim() || reason.trim().length > 200) {
-      throw new BadRequestException(
-        "Abandonment reason must contain between 1 and 200 characters.",
-      );
+      throw new ApiMessageException("MATCH_TERMINATION_REASON_INVALID", HttpStatus.BAD_REQUEST);
     }
 
     if (
       match.status !== MatchStatus.CREATED &&
       match.status !== MatchStatus.IN_PROGRESS
     ) {
-      throw new ConflictException(
-        "Only CREATED or IN_PROGRESS matches can be abandoned.",
-      );
+      throw new ApiMessageException("MATCH_CANNOT_BE_ABANDONED", HttpStatus.CONFLICT);
     }
 
     if (
       source === "SYSTEM" &&
       match.status !== MatchStatus.IN_PROGRESS
     ) {
-      throw new ConflictException(
-        "System abandonment requires an IN_PROGRESS match.",
-      );
+      throw new ApiMessageException("SYSTEM_ABANDONMENT_REQUIRES_IN_PROGRESS", HttpStatus.CONFLICT);
     }
 
     const normalizedReason = reason.trim();
@@ -197,23 +186,19 @@ export class AbandonMatchService {
     source: AbandonmentSource,
   ) {
     if (!matchId?.trim()) {
-      throw new BadRequestException("Match ID is required.");
+      throw new ApiMessageException("MATCH_ID_REQUIRED", HttpStatus.BAD_REQUEST);
     }
 
     if (!commandId?.trim()) {
-      throw new BadRequestException("Command ID is required.");
+      throw new ApiMessageException("COMMAND_ID_REQUIRED", HttpStatus.BAD_REQUEST);
     }
 
     if (!reason?.trim() || reason.trim().length > 200) {
-      throw new BadRequestException(
-        "Abandonment reason must contain between 1 and 200 characters.",
-      );
+      throw new ApiMessageException("MATCH_TERMINATION_REASON_INVALID", HttpStatus.BAD_REQUEST);
     }
 
     if (source === "HOST" && !identity) {
-      throw new ForbiddenException(
-        "A player identity is required.",
-      );
+      throw new ApiMessageException("MATCH_PLAYER_IDENTITY_REQUIRED", HttpStatus.FORBIDDEN);
     }
 
     const normalizedReason = reason.trim();
@@ -262,14 +247,12 @@ export class AbandonMatchService {
         });
 
         if (!match) {
-          throw new NotFoundException("Match not found.");
+          throw new ApiMessageException("MATCH_NOT_FOUND", HttpStatus.NOT_FOUND);
         }
 
         if (source === "HOST") {
           if (!match.room) {
-            throw new ForbiddenException(
-              "Only the room host can abandon this match.",
-            );
+            throw new ApiMessageException("ONLY_ROOM_HOST_CAN_ABANDON_MATCH", HttpStatus.FORBIDDEN);
           }
 
           const host = match.room.players.find((player) =>
@@ -279,9 +262,7 @@ export class AbandonMatchService {
           );
 
           if (!host || match.room.hostPlayerId !== host.id) {
-            throw new ForbiddenException(
-              "Only the room host can abandon this match.",
-            );
+            throw new ApiMessageException("ONLY_ROOM_HOST_CAN_ABANDON_MATCH", HttpStatus.FORBIDDEN);
           }
         }
 

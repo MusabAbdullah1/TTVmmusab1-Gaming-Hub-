@@ -1,11 +1,6 @@
 import assert = require("node:assert/strict");
 import { test } from "node:test";
-import {
-  BadRequestException,
-  ConflictException,
-  ForbiddenException,
-  NotFoundException,
-} from "@nestjs/common";
+
 
 import { ParticipantConnectionService } from "../../../src/games/engine/participant-connection.service";
 import {
@@ -16,7 +11,14 @@ import {
   TimerType,
 } from "../../../src/games/engine/contracts";
 import { MatchEventType } from "../../../src/games/engine/events/event.types";
-
+import { HttpException } from "@nestjs/common";
+function expectHttpStatus(status: number) {
+  return (error: any) => {
+    assert.ok(error instanceof HttpException);
+    assert.equal(error.getStatus(), status);
+    return true;
+  };
+}
 function createFixture(overrides: {
   match?: any;
   participant?: any;
@@ -342,15 +344,15 @@ test("rejects blank match, participant and command IDs before execution", async 
 
   await assert.rejects(
     fixture.service.disconnect(fixture.identity, " ", "participant-001", "cmd"),
-    BadRequestException,
+    expectHttpStatus(400),
   );
   await assert.rejects(
     fixture.service.disconnect(fixture.identity, "match-001", " ", "cmd"),
-    BadRequestException,
+    expectHttpStatus(400),
   );
   await assert.rejects(
     fixture.service.disconnect(fixture.identity, "match-001", "participant-001", " "),
-    BadRequestException,
+    expectHttpStatus(400),
   );
 
   assert.equal(fixture.calls.commands.length, 0);
@@ -362,7 +364,7 @@ test("rejects when match does not exist", async () => {
 
   await assert.rejects(
     fixture.service.disconnect(fixture.identity, "match-001", "participant-001", "cmd"),
-    NotFoundException,
+    expectHttpStatus(404),
   );
 });
 
@@ -373,7 +375,7 @@ test("rejects connection changes when match is not in progress", async () => {
 
   await assert.rejects(
     fixture.service.disconnect(fixture.identity, "match-001", "participant-001", "cmd"),
-    ConflictException,
+    expectHttpStatus(409),
   );
 });
 
@@ -382,7 +384,7 @@ test("rejects participant that does not belong to the match", async () => {
 
   await assert.rejects(
     fixture.service.disconnect(fixture.identity, "match-001", "unknown-participant", "cmd"),
-    NotFoundException,
+    expectHttpStatus(404),
   );
 });
 
@@ -396,7 +398,7 @@ test("rejects account attempting to change another participant connection", asyn
       "participant-001",
       "cmd",
     ),
-    ForbiddenException,
+    expectHttpStatus(403),
   );
 });
 
@@ -410,7 +412,7 @@ test("rejects guest attempting to change an account participant connection", asy
       "participant-001",
       "cmd",
     ),
-    ForbiddenException,
+    expectHttpStatus(403),
   );
 });
 
@@ -421,7 +423,7 @@ test("rejects disconnect when participant is not active", async () => {
 
   await assert.rejects(
     fixture.service.disconnect(fixture.identity, "match-001", "participant-001", "cmd"),
-    ConflictException,
+    expectHttpStatus(409),
   );
 });
 
@@ -430,7 +432,7 @@ test("rejects reconnect when participant is not disconnected", async () => {
 
   await assert.rejects(
     fixture.service.reconnect(fixture.identity, "match-001", "participant-001", "cmd"),
-    ConflictException,
+    expectHttpStatus(409),
   );
 });
 
@@ -441,7 +443,7 @@ test("rejects connection changes when game is disabled", async () => {
 
   await assert.rejects(
     fixture.service.disconnect(fixture.identity, "match-001", "participant-001", "cmd"),
-    ConflictException,
+    expectHttpStatus(409),
   );
 });
 
@@ -452,7 +454,7 @@ test("rejects a game module whose version does not match the match snapshot", as
 
   await assert.rejects(
     fixture.service.disconnect(fixture.identity, "match-001", "participant-001", "cmd"),
-    ConflictException,
+    expectHttpStatus(409),
   );
 });
 
@@ -463,7 +465,7 @@ test("rejects non-object match configuration", async () => {
 
   await assert.rejects(
     fixture.service.disconnect(fixture.identity, "match-001", "participant-001", "cmd"),
-    BadRequestException,
+    expectHttpStatus(400),
   );
 });
 
@@ -480,7 +482,7 @@ test("rejects invalid reconnect grace period", async () => {
         "participant-001",
         `cmd-invalid-grace-${String(gracePeriod)}`,
       ),
-      ConflictException,
+      expectHttpStatus(409),
     );
   }
 });
@@ -495,7 +497,7 @@ test("rejects reconnect when grace period is missing or expired", async () => {
 
   await assert.rejects(
     missing.service.reconnect(missing.identity, "match-001", "participant-001", "cmd-no-expiry"),
-    ConflictException,
+    expectHttpStatus(409),
   );
 
   const expired = createFixture({
@@ -507,7 +509,7 @@ test("rejects reconnect when grace period is missing or expired", async () => {
 
   await assert.rejects(
     expired.service.reconnect(expired.identity, "match-001", "participant-001", "cmd-expired"),
-    ConflictException,
+    expectHttpStatus(409),
   );
 });
 
@@ -516,7 +518,7 @@ test("rejects concurrent match update and does not continue participant update",
 
   await assert.rejects(
     fixture.service.disconnect(fixture.identity, "match-001", "participant-001", "cmd-match-race"),
-    ConflictException,
+    expectHttpStatus(409),
   );
 
   assert.equal(fixture.calls.participantUpdates.length, 0);
@@ -529,7 +531,7 @@ test("rejects concurrent participant update and does not start timer or enqueue 
 
   await assert.rejects(
     fixture.service.disconnect(fixture.identity, "match-001", "participant-001", "cmd-participant-race"),
-    ConflictException,
+    expectHttpStatus(409),
   );
 
   assert.equal(fixture.calls.timerStarts.length, 0);
@@ -548,7 +550,7 @@ test("rejects non-serializable game module state", async () => {
 
   await assert.rejects(
     fixture.service.disconnect(fixture.identity, "match-001", "participant-001", "cmd-circular-state"),
-    BadRequestException,
+    expectHttpStatus(400),
   );
 
   assert.equal(fixture.calls.matchUpdates.length, 0);
@@ -564,7 +566,7 @@ test("rejects undefined game module state", async () => {
 
   await assert.rejects(
     fixture.service.disconnect(fixture.identity, "match-001", "participant-001", "cmd-undefined-state"),
-    BadRequestException,
+    expectHttpStatus(400),
   );
 
   assert.equal(fixture.calls.matchUpdates.length, 0);
@@ -599,6 +601,6 @@ test("uses the reconnect expiry boundary as exclusive", async () => {
 
   await assert.rejects(
     fixture.service.reconnect(fixture.identity, "match-001", "participant-001", "cmd-expiry-boundary"),
-    ConflictException,
+    expectHttpStatus(409),
   );
 });

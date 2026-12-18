@@ -1,9 +1,7 @@
 
 import {
   Injectable,
-  BadRequestException,
-  UnauthorizedException,
-  ConflictException,
+  HttpStatus,  UnauthorizedException,
   InternalServerErrorException,
 } from "@nestjs/common";
 
@@ -16,6 +14,7 @@ import {
   timingSafeEqual,
 } from "node:crypto";
 
+import { ApiMessageException } from "../common/i18n/api-message.exception";
 import { PrismaService } from "../database/prisma.service";
 
 type OAuthProvider = "GOOGLE" | "TWITCH" | "KICK" | "TIKTOK";
@@ -96,9 +95,7 @@ export class OAuthService {
       !config.clientSecret ||
       !config.redirectUri
     ) {
-      throw new BadRequestException(
-        `${provider} OAuth is not configured`,
-      );
+      throw new ApiMessageException("OAUTH_PROVIDER_NOT_CONFIGURED", HttpStatus.BAD_REQUEST);
     }
 
     return config;
@@ -220,7 +217,7 @@ export class OAuthService {
     const parts = state.split(".");
 
     if (parts.length !== 2) {
-      throw new BadRequestException("Invalid OAuth state");
+      throw new ApiMessageException("OAUTH_STATE_INVALID", HttpStatus.BAD_REQUEST);
     }
 
     const [body, signature] = parts;
@@ -238,7 +235,7 @@ export class OAuthService {
       received.length !== expected.length ||
       !timingSafeEqual(received, expected)
     ) {
-      throw new BadRequestException("Invalid OAuth state");
+      throw new ApiMessageException("OAUTH_STATE_INVALID", HttpStatus.BAD_REQUEST);
     }
 
     let payload: OAuthState;
@@ -248,7 +245,7 @@ export class OAuthService {
         Buffer.from(body, "base64url").toString("utf8"),
       );
     } catch {
-      throw new BadRequestException("Invalid OAuth state");
+      throw new ApiMessageException("OAUTH_STATE_INVALID", HttpStatus.BAD_REQUEST);
     }
 
     if (
@@ -261,9 +258,7 @@ export class OAuthService {
       !payload.exp ||
       payload.exp <= Date.now()
     ) {
-      throw new BadRequestException(
-        "OAuth state has expired or is invalid",
-      );
+      throw new ApiMessageException("OAUTH_STATE_EXPIRED_OR_INVALID", HttpStatus.BAD_REQUEST);
     }
 
     return payload;
@@ -373,7 +368,7 @@ export class OAuthService {
 
     if (provider === "KICK") {
       if (!codeVerifier) {
-        throw new BadRequestException("Kick PKCE verifier is missing");
+        throw new ApiMessageException("OAUTH_PKCE_VERIFIER_MISSING", HttpStatus.BAD_REQUEST);
       }
       body.set("code_verifier", codeVerifier);
     }
@@ -386,9 +381,7 @@ export class OAuthService {
     });
 
     if (!response.ok) {
-      throw new BadRequestException(
-        `${provider} rejected the authorization code`,
-      );
+      throw new ApiMessageException("OAUTH_TOKEN_EXCHANGE_FAILED", HttpStatus.BAD_REQUEST);
     }
 
     const data: unknown = await response.json();
@@ -399,9 +392,7 @@ export class OAuthService {
       !("access_token" in data) ||
       typeof data.access_token !== "string"
     ) {
-      throw new BadRequestException(
-        `${provider} returned an invalid token response`,
-      );
+      throw new ApiMessageException("OAUTH_TOKEN_RESPONSE_INVALID", HttpStatus.BAD_REQUEST);
     }
 
     return data as Record<string, unknown>;
@@ -441,9 +432,7 @@ export class OAuthService {
     const response = await fetch(endpoint, { headers });
 
     if (!response.ok) {
-      throw new BadRequestException(
-        `${provider} profile request failed`,
-      );
+      throw new ApiMessageException("OAUTH_PROFILE_REQUEST_FAILED", HttpStatus.BAD_REQUEST);
     }
 
     const data: any = await response.json();
@@ -497,9 +486,7 @@ if (provider === "TIKTOK") {
   }
 }
     if (!profile?.id) {
-      throw new BadRequestException(
-        `${provider} did not return a valid account identity`,
-      );
+      throw new ApiMessageException("OAUTH_PROFILE_INVALID", HttpStatus.BAD_REQUEST);
     }
 
     return profile;
@@ -651,9 +638,7 @@ if (provider === "TIKTOK") {
       }
     }
 
-    throw new ConflictException(
-      "Unable to create a unique username for this account",
-    );
+    throw new ApiMessageException("OAUTH_USERNAME_GENERATION_FAILED", HttpStatus.CONFLICT);
   }
 
 
@@ -672,14 +657,10 @@ if (provider === "TIKTOK") {
 
     if (existing) {
       if (existing.userId === userId) {
-        throw new ConflictException(
-          "This account is already linked",
-        );
+        throw new ApiMessageException("OAUTH_IDENTITY_ALREADY_LINKED", HttpStatus.CONFLICT);
       }
 
-      throw new ConflictException(
-        "This social account is linked to another user",
-      );
+      throw new ApiMessageException("OAUTH_IDENTITY_LINKED_TO_ANOTHER_USER", HttpStatus.CONFLICT);
     }
 
     const accessToken =
@@ -722,9 +703,7 @@ if (provider === "TIKTOK") {
         "code" in error &&
         error.code === "P2002"
       ) {
-        throw new ConflictException(
-          "This social account is already linked",
-        );
+        throw new ApiMessageException("OAUTH_IDENTITY_ALREADY_LINKED", HttpStatus.CONFLICT);
       }
 
       throw error;
@@ -756,7 +735,7 @@ if (provider === "TIKTOK") {
     ]);
 
     if (!user) {
-      throw new UnauthorizedException();
+      throw new ApiMessageException("AUTHENTICATED_USER_NOT_FOUND", HttpStatus.UNAUTHORIZED);
     }
 
     return {
@@ -791,7 +770,7 @@ if (provider === "TIKTOK") {
       `;
 
       if (!lockedUsers.length) {
-        throw new UnauthorizedException();
+        throw new ApiMessageException("AUTHENTICATED_USER_NOT_FOUND", HttpStatus.UNAUTHORIZED);
       }
 
       const user = await tx.user.findUnique({
@@ -811,7 +790,7 @@ if (provider === "TIKTOK") {
       });
 
       if (!user) {
-        throw new UnauthorizedException();
+        throw new ApiMessageException("AUTHENTICATED_USER_NOT_FOUND", HttpStatus.UNAUTHORIZED);
       }
 
       const target = identities.find(
@@ -819,9 +798,7 @@ if (provider === "TIKTOK") {
       );
 
       if (!target) {
-        throw new BadRequestException(
-          "This account is not linked",
-        );
+        throw new ApiMessageException("OAUTH_IDENTITY_NOT_LINKED", HttpStatus.BAD_REQUEST);
       }
 
       const hasEmailLogin =
@@ -839,9 +816,7 @@ if (provider === "TIKTOK") {
       );
 
       if (!hasEmailLogin && !otherSocialLogins.length) {
-        throw new BadRequestException(
-          "You cannot unlink your last sign-in method",
-        );
+        throw new ApiMessageException("OAUTH_LAST_SIGN_IN_METHOD", HttpStatus.BAD_REQUEST);
       }
 
       await tx.authIdentity.delete({

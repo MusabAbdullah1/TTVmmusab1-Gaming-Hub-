@@ -1,11 +1,6 @@
 
-import {
-  BadRequestException,
-  ConflictException,
-  ForbiddenException,
-  Injectable,
-  NotFoundException,
-} from "@nestjs/common";
+import { ConflictException, Injectable, HttpStatus } from "@nestjs/common";
+import { ApiMessageException } from "../../common/i18n/api-message.exception";
 
 import { Prisma } from "@hub/database";
 import { randomUUID } from "node:crypto";
@@ -84,27 +79,21 @@ export class CancelMatchService {
     cancelledAt = new Date(),
   ) {
     if (!reason?.trim() || reason.trim().length > 200) {
-      throw new BadRequestException(
-        "Cancellation reason must contain between 1 and 200 characters.",
-      );
+      throw new ApiMessageException("MATCH_TERMINATION_REASON_INVALID", HttpStatus.BAD_REQUEST);
     }
 
     if (
       match.status !== MatchStatus.CREATED &&
       match.status !== MatchStatus.IN_PROGRESS
     ) {
-      throw new ConflictException(
-        "Only CREATED or IN_PROGRESS matches can be cancelled.",
-      );
+      throw new ApiMessageException("MATCH_CANNOT_BE_CANCELLED", HttpStatus.CONFLICT);
     }
 
     if (
       source === "SYSTEM" &&
       match.status !== MatchStatus.IN_PROGRESS
     ) {
-      throw new ConflictException(
-        "System cancellation requires an IN_PROGRESS match.",
-      );
+      throw new ApiMessageException("SYSTEM_CANCELLATION_REQUIRES_IN_PROGRESS", HttpStatus.CONFLICT);
     }
 
     const normalizedReason = reason.trim();
@@ -198,17 +187,15 @@ export class CancelMatchService {
     source: CancellationSource,
   ) {
     if (!matchId?.trim()) {
-      throw new BadRequestException("Match ID is required.");
+      throw new ApiMessageException("MATCH_ID_REQUIRED", HttpStatus.BAD_REQUEST);
     }
 
     if (!commandId?.trim()) {
-      throw new BadRequestException("Command ID is required.");
+      throw new ApiMessageException("COMMAND_ID_REQUIRED", HttpStatus.BAD_REQUEST);
     }
 
     if (!reason?.trim() || reason.trim().length > 200) {
-      throw new BadRequestException(
-        "Cancellation reason must contain between 1 and 200 characters.",
-      );
+      throw new ApiMessageException("MATCH_TERMINATION_REASON_INVALID", HttpStatus.BAD_REQUEST);
     }
 
     const normalizedReason = reason.trim();
@@ -257,20 +244,16 @@ export class CancelMatchService {
         });
 
         if (!match) {
-          throw new NotFoundException("Match not found.");
+          throw new ApiMessageException("MATCH_NOT_FOUND", HttpStatus.NOT_FOUND);
         }
 
         if (source === "HOST") {
           if (!identity) {
-            throw new ForbiddenException(
-              "A player identity is required.",
-            );
+            throw new ApiMessageException("MATCH_PLAYER_IDENTITY_REQUIRED", HttpStatus.FORBIDDEN);
           }
 
           if (!match.room) {
-            throw new ForbiddenException(
-              "Only the room host can cancel this match.",
-            );
+            throw new ApiMessageException("ONLY_ROOM_HOST_CAN_CANCEL_MATCH", HttpStatus.FORBIDDEN);
           }
 
           const host = match.room.players.find((player) =>
@@ -280,9 +263,7 @@ export class CancelMatchService {
           );
 
           if (!host || match.room.hostPlayerId !== host.id) {
-            throw new ForbiddenException(
-              "Only the room host can cancel this match.",
-            );
+            throw new ApiMessageException("ONLY_ROOM_HOST_CAN_CANCEL_MATCH", HttpStatus.FORBIDDEN);
           }
         }
 

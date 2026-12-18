@@ -1,0 +1,728 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum AuthProvider {
+  GOOGLE
+  TWITCH
+  TIKTOK
+  KICK
+  EMAIL
+}
+
+enum VerificationStatus {
+  PENDING
+  VERIFIED
+  EXPIRED
+}
+
+enum RoomStatus {
+  LOBBY
+  PLAYING
+  FINISHED
+  CLOSED
+}
+
+enum GamePhase {
+  LOBBY
+  DRAWING
+  ROUND_RESULT
+  FINISHED
+}
+
+enum PointReason {
+  GAME_WIN
+  GAME_GUESS
+  GAME_DRAWER_BONUS
+  DAILY_BONUS
+  REWARD_REDEMPTION
+  ADMIN_ADJUSTMENT
+}
+
+enum ChatSource {
+  WEBSITE
+  TWITCH
+  SYSTEM
+}
+
+enum MatchStatus {
+  CREATED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+  ABANDONED
+}
+
+enum ParticipantType {
+  ACCOUNT
+  GUEST
+}
+
+enum ParticipantStatus {
+  ACTIVE
+  COMPLETED
+  WITHDRAWN
+  DISCONNECTED
+  CANCELLED
+}
+
+enum MatchRoundStatus {
+  PENDING
+  IN_PROGRESS
+  COMPLETED
+  SKIPPED
+}
+
+enum ProcessedCommandStatus {
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+enum OutboxStatus {
+  PENDING
+  PROCESSING
+  PROCESSED
+  FAILED
+}
+
+enum EventProcessingStatus {
+  PROCESSING
+  PROCESSED
+  FAILED
+}
+
+enum TimerType {
+  MATCH_TIMER
+  ROUND_TIMER
+  PLAYER_TIMER
+  RECONNECT_TIMER
+  CUSTOM_TIMER
+}
+
+enum TimerStatus {
+  SCHEDULED
+  RUNNING
+  PAUSED
+  COMPLETED
+  CANCELLED
+}
+
+enum MatchTimerEventType {
+  STARTED
+  PAUSED
+  RESUMED
+  EXTENDED
+  COMPLETED
+  CANCELLED
+}
+
+model User {
+  id              String    @id @default(cuid())
+  displayName     String
+  username        String?   @unique
+  email           String?   @unique
+  emailVerifiedAt DateTime?
+  avatarUrl       String?
+  coverUrl        String?
+  bio             String?   @db.VarChar(160)
+  statusMessage   String?   @db.VarChar(80)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  emailVerifications  EmailVerification[]
+  authIdentities      AuthIdentity[]
+  guestSessions       GuestSession[]
+  authSessions        AuthSession[]
+  passwordResetTokens PasswordResetToken[]
+  pointAccounts       PointAccount[]
+  roomPlayers         RoomPlayer[]
+  matchParticipants   MatchParticipant[]
+  userRoles           UserRole[]
+}
+
+model AuthSession {
+  id         String    @id @default(cuid())
+  userId     String
+  tokenHash  String    @unique
+  expiresAt  DateTime
+  lastUsedAt DateTime?
+  revokedAt  DateTime?
+  ipAddress  String?
+  userAgent  String?
+  createdAt  DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+}
+
+model AuthIdentity {
+  id                String       @id @default(cuid())
+  userId            String
+  provider          AuthProvider
+  providerAccountId String
+  providerUsername  String?
+  passwordHash      String?
+  accessTokenEnc    String?
+  refreshTokenEnc   String?
+  scopes            String[]
+  linkedAt          DateTime     @default(now())
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
+}
+
+model EmailVerification {
+  id         String             @id @default(cuid())
+  userId     String
+  email      String
+  tokenHash  String             @unique
+  status     VerificationStatus @default(PENDING)
+  expiresAt  DateTime
+  verifiedAt DateTime?
+  createdAt  DateTime           @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, status])
+  @@index([email])
+}
+
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+}
+
+model Role {
+  id          String   @id @default(cuid())
+  key         String   @unique
+  name        String
+  description String?
+  isSystem    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  users       UserRole[]
+  permissions RolePermission[]
+}
+
+model Permission {
+  id          String   @id @default(cuid())
+  key         String   @unique
+  name        String
+  description String?
+  createdAt   DateTime @default(now())
+
+  roles RolePermission[]
+}
+
+model UserRole {
+  id         String   @id @default(cuid())
+  userId     String
+  roleId     String
+  assignedAt DateTime @default(now())
+  assignedBy String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role Role @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, roleId])
+  @@index([roleId])
+}
+
+model RolePermission {
+  id           String @id @default(cuid())
+  roleId       String
+  permissionId String
+
+  role       Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@unique([roleId, permissionId])
+  @@index([permissionId])
+}
+
+model GuestSession {
+  id          String   @id @default(cuid())
+  tokenHash   String   @unique
+  displayName String
+  userId      String?
+  user        User?    @relation(fields: [userId], references: [id])
+  expiresAt   DateTime
+  createdAt   DateTime @default(now())
+
+  roomPlayers RoomPlayer[]
+}
+
+model Game {
+  id          String   @id @default(cuid())
+  key         String   @unique
+  name        String
+  description String?
+  imageUrl    String?
+  category    String?
+  enabled     Boolean  @default(true)
+  isFeatured  Boolean  @default(false)
+  isSupported Boolean  @default(false)
+  sortOrder   Int      @default(0)
+  config      Json?
+  currentVersionId String? @unique
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  rooms   GameRoom[]
+  matches GameMatch[]
+    versions       GameVersion[] @relation("GameVersions")
+  currentVersion GameVersion?  @relation("CurrentGameVersion", fields: [currentVersionId], references: [id], onDelete: SetNull)
+
+  @@index([enabled, sortOrder])
+  @@index([category])
+}
+
+model GameVersion {
+  id            String   @id @default(cuid())
+  gameId        String
+  version       String
+  configVersion String
+  createdAt     DateTime @default(now())
+  publishedAt   DateTime?
+
+  game          Game   @relation("GameVersions", fields: [gameId], references: [id], onDelete: Cascade)
+  currentFor    Game?  @relation("CurrentGameVersion")
+
+  @@unique([gameId, version])
+}
+
+model GameRoom {
+  id           String     @id @default(cuid())
+  code         String     @unique
+  gameId       String
+  hostPlayerId String?    @unique
+  status       RoomStatus @default(LOBBY)
+  maxPlayers   Int        @default(12)
+  settings     Json?
+  createdAt    DateTime   @default(now())
+  closedAt     DateTime?
+
+  game       Game          @relation(fields: [gameId], references: [id])
+  hostPlayer RoomPlayer?   @relation("RoomHost", fields: [hostPlayerId], references: [id], onDelete: SetNull)
+  players    RoomPlayer[]  @relation("RoomPlayers")
+  rounds     GameRound[]
+  matches    GameMatch[]
+  messages   ChatMessage[]
+
+  @@index([status, createdAt])
+  @@index([gameId, status])
+}
+
+model RoomPlayer {
+  id          String   @id @default(cuid())
+  roomId      String
+  userId      String?
+  guestId     String?
+  displayName String
+  isConnected Boolean  @default(true)
+  isReady     Boolean  @default(false)
+  joinedAt    DateTime @default(now())
+
+  room       GameRoom      @relation("RoomPlayers", fields: [roomId], references: [id], onDelete: Cascade)
+  user       User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
+  guest      GuestSession? @relation(fields: [guestId], references: [id], onDelete: SetNull)
+  hostedRoom GameRoom?     @relation("RoomHost")
+
+  @@index([roomId, isConnected])
+  @@index([userId])
+  @@index([guestId])
+}
+
+model GameRound {
+  id             String    @id @default(cuid())
+  roomId         String
+  roundNumber    Int
+  phase          GamePhase @default(LOBBY)
+  drawerPlayerId String?
+  answerHash     String?
+  answerEnc      String?
+  startedAt      DateTime?
+  endsAt         DateTime?
+  endedAt        DateTime?
+
+  room    GameRoom @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  guesses Guess[]
+
+  @@unique([roomId, roundNumber])
+}
+
+model Guess {
+  id         String   @id @default(cuid())
+  roundId    String
+  playerId   String
+  normalized String
+  isCorrect  Boolean  @default(false)
+  createdAt  DateTime @default(now())
+
+  round GameRound @relation(fields: [roundId], references: [id], onDelete: Cascade)
+
+  @@index([roundId, playerId])
+}
+
+model ChatMessage {
+  id          String     @id @default(cuid())
+  roomId      String
+  senderId    String?
+  source      ChatSource @default(WEBSITE)
+  displayName String
+  text        String
+  createdAt   DateTime   @default(now())
+
+  room GameRoom @relation(fields: [roomId], references: [id], onDelete: Cascade)
+
+  @@index([roomId, createdAt])
+}
+
+model PointAccount {
+  id      String @id @default(cuid())
+  userId  String @unique
+  balance Int    @default(0)
+
+  user    User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  entries PointTransaction[]
+}
+
+model PointTransaction {
+  id             String      @id @default(cuid())
+  accountId      String
+  amount         Int
+  reason         PointReason
+  idempotencyKey String      @unique
+  metadata       Json?
+  createdAt      DateTime    @default(now())
+
+  account PointAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@index([accountId, createdAt])
+}
+
+model Reward {
+  id          String  @id @default(cuid())
+  name        String
+  description String?
+  cost        Int
+  enabled     Boolean @default(true)
+
+  redemptions RewardRedemption[]
+}
+
+model RewardRedemption {
+  id        String   @id @default(cuid())
+  rewardId  String
+  userId    String
+  status    String   @default("PENDING")
+  createdAt DateTime @default(now())
+
+  reward Reward @relation(fields: [rewardId], references: [id])
+
+  @@index([userId, createdAt])
+}
+
+model TwitchEvent {
+  id         String   @id @default(cuid())
+  eventId    String   @unique
+  eventType  String
+  payload    Json
+  receivedAt DateTime @default(now())
+}
+
+model SiteSetting {
+  id          String   @id @default(cuid())
+  key         String   @unique
+  value       Json
+  description String?
+  isPublic    Boolean  @default(true)
+  updatedById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model SiteContent {
+  id         String   @id @default(cuid())
+  pageKey    String
+  sectionKey String
+  contentKey String
+  locale     String   @default("ar")
+  title      String?
+  content    Json?
+  enabled    Boolean  @default(true)
+  sortOrder  Int      @default(0)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([pageKey, sectionKey, contentKey, locale])
+  @@index([pageKey, enabled, sortOrder])
+}
+
+model MediaAsset {
+  id           String   @id @default(cuid())
+  fileName     String
+  storageKey   String   @unique
+  url          String
+  mimeType     String
+  sizeBytes    Int
+  width        Int?
+  height       Int?
+  altText      String?
+  uploadedById String?
+  createdAt    DateTime @default(now())
+
+  @@index([uploadedById, createdAt])
+}
+
+model AuditLog {
+  id          String   @id @default(cuid())
+  actorUserId String?
+  action      String
+  entityType  String
+  entityId    String?
+  before      Json?
+  after       Json?
+  metadata    Json?
+  ipAddress   String?
+  userAgent   String?
+  createdAt   DateTime @default(now())
+
+  @@index([actorUserId, createdAt])
+  @@index([entityType, entityId])
+  @@index([createdAt])
+}
+
+// Permanent match history, independent from temporary room presence.
+
+model GameMatch {
+  id               String      @id @default(cuid())
+  gameId           String
+  roomId           String?
+  gameVersion      String
+  configVersion    String
+  aggregateVersion Int         @default(0)
+  status           MatchStatus @default(CREATED)
+  config           Json?
+  gameState        Json?
+  resultSummary    Json?
+  createdAt        DateTime    @default(now())
+  startedAt        DateTime?
+  endedAt          DateTime?
+
+  game         Game               @relation(fields: [gameId], references: [id], onDelete: Restrict)
+  room         GameRoom?          @relation(fields: [roomId], references: [id], onDelete: SetNull)
+  participants MatchParticipant[]
+  rounds       MatchRound[]
+  commands     ProcessedCommand[]
+  outboxEvents OutboxEvent[]
+  timers       MatchTimer[]
+
+  @@index([gameId, status, createdAt])
+  @@index([status, startedAt])
+  @@index([roomId, createdAt])
+}
+
+// Durable participant snapshot. Guest identity is stored independently
+// from the temporary GuestSession lifecycle.
+
+model ProcessedCommand {
+  id            String                 @id @default(cuid())
+  commandId     String                 @unique
+  commandType   String
+  matchId       String?
+  payloadHash   String
+  status        ProcessedCommandStatus @default(PROCESSING)
+  result        Json?
+  errorCode     String?
+  errorMessage  String?
+  createdAt     DateTime               @default(now())
+  completedAt   DateTime?
+  lockExpiresAt DateTime?
+  claimToken    String?
+
+  match GameMatch? @relation(fields: [matchId], references: [id], onDelete: SetNull)
+
+  @@index([matchId, createdAt])
+  @@index([status, createdAt])
+}
+
+model MatchParticipant {
+  id              String            @id @default(cuid())
+  matchId         String
+  userId          String?
+  guestId         String?
+  participantType ParticipantType
+  status          ParticipantStatus @default(ACTIVE)
+  displayName     String
+  finalScore      Int               @default(0)
+  placement       Int?
+  joinedAt        DateTime          @default(now())
+  finishedAt      DateTime?
+  disconnectedAt     DateTime?
+  reconnectExpiresAt DateTime?
+  metadata        Json?
+
+  match        GameMatch          @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  user         User?              @relation(fields: [userId], references: [id], onDelete: SetNull)
+  roundResults MatchRoundResult[]
+  timers       MatchTimer[]
+
+  @@unique([matchId, userId])
+  @@unique([matchId, guestId])
+  @@unique([id, matchId])
+  @@index([userId, joinedAt])
+  @@index([guestId, joinedAt])
+  @@index([matchId, status])
+  @@index([matchId, placement])
+}
+
+// Generic round lifecycle. Game-specific state belongs to its game module.
+model MatchRound {
+  id          String           @id @default(cuid())
+  matchId     String
+  roundNumber Int
+  status      MatchRoundStatus @default(PENDING)
+  startedAt   DateTime?
+  endsAt      DateTime?
+  endedAt     DateTime?
+  metadata    Json?
+
+  match   GameMatch          @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  results MatchRoundResult[]
+  timers  MatchTimer[]
+
+  @@unique([matchId, roundNumber])
+  @@unique([id, matchId])
+  @@index([matchId, status])
+}
+
+// Generic per-player result for a single round.
+model MatchRoundResult {
+  id            String    @id @default(cuid())
+  roundId       String
+  participantId String
+  matchId       String
+  scoreDelta    Int       @default(0)
+  placement     Int?
+  isWinner      Boolean   @default(false)
+  completedAt   DateTime?
+  metadata      Json?
+
+  round       MatchRound       @relation(fields: [roundId, matchId], references: [id, matchId], onDelete: Cascade)
+  participant MatchParticipant @relation(fields: [participantId, matchId], references: [id, matchId], onDelete: Cascade)
+
+  @@unique([roundId, participantId])
+  @@index([participantId])
+}
+
+// Durable transactional outbox. Events are retained with their match history.
+model OutboxEvent {
+  id              String       @id @default(cuid())
+  eventId         String       @unique
+  eventVersion    Int
+  aggregateVersion Int
+  occurredAt      DateTime
+  matchId         String
+  type            String
+  payload         Json
+  status          OutboxStatus @default(PENDING)
+  attempts        Int          @default(0)
+  maxAttempts     Int          @default(5)
+  nextAttemptAt   DateTime?
+  lockedAt        DateTime?
+  processedAt     DateTime?
+  lastError       String?
+  createdAt       DateTime     @default(now())
+
+  match           GameMatch       @relation(fields: [matchId], references: [id], onDelete: Restrict)
+  processingRecords ProcessedEvent[]
+
+  @@index([status, nextAttemptAt])
+  @@index([matchId, occurredAt])
+  @@index([type, occurredAt])
+}
+
+// Idempotency record for each event handler.
+model ProcessedEvent {
+  id            String                @id @default(cuid())
+  eventId       String
+  handlerKey    String
+  status        EventProcessingStatus @default(PROCESSING)
+  startedAt     DateTime              @default(now())
+  completedAt   DateTime?
+  lockExpiresAt DateTime?
+  claimToken    String?
+  attempts      Int                   @default(1)
+  lastError     String?
+
+  event OutboxEvent @relation(fields: [eventId], references: [eventId], onDelete: Cascade)
+
+  @@unique([eventId, handlerKey])
+  @@index([handlerKey, status])
+  @@index([status, lockExpiresAt])
+}
+
+// Server-authoritative timer state for a match, round, or participant.
+model MatchTimer {
+  timerId       String      @id @default(cuid())
+  matchId       String
+  roundId       String?
+  participantId String?
+  type          TimerType
+  status        TimerStatus @default(SCHEDULED)
+  durationMs    Int
+  startedAt     DateTime?
+  endsAt        DateTime?
+  pausedAt      DateTime?
+  remainingMs   Int?
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  match       GameMatch          @relation(fields: [matchId], references: [id], onDelete: Restrict)
+  round       MatchRound?        @relation(fields: [roundId, matchId], references: [id, matchId], onDelete: Restrict)
+  participant MatchParticipant? @relation(fields: [participantId, matchId], references: [id, matchId], onDelete: Restrict)
+  events      MatchTimerEvent[]
+
+  @@unique([timerId, matchId])
+  @@index([matchId, status])
+  @@index([status, endsAt])
+  @@index([roundId])
+  @@index([participantId])
+}
+
+// Audit trail of meaningful timer transitions; no per-second records.
+model MatchTimerEvent {
+  id          String              @id @default(cuid())
+  timerId     String
+  matchId     String
+  eventType   MatchTimerEventType
+  occurredAt  DateTime            @default(now())
+  durationMs  Int?
+  remainingMs Int?
+  metadata    Json?
+
+  timer MatchTimer @relation(fields: [timerId, matchId], references: [timerId, matchId], onDelete: Restrict)
+
+  @@index([timerId, occurredAt])
+  @@index([matchId, occurredAt])
+}

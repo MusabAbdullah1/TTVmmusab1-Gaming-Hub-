@@ -1,6 +1,7 @@
-﻿import {
+import {
   BadRequestException,
   ConflictException,
+  HttpStatus,
   ForbiddenException,
   Injectable,
   NotFoundException,
@@ -10,6 +11,7 @@ import { Prisma } from "@hub/database";
 import { randomUUID } from "node:crypto";
 
 import { PlayerIdentity } from "../../platform/players/player-identity.service";
+import { ApiMessageException } from "../../common/i18n/api-message.exception";
 
 import { EngineCommandService } from "./engine-command.service";
 import { GameModuleRegistry } from "./game-module.registry";
@@ -42,7 +44,7 @@ function assertValidIdentity(identity: PlayerIdentity): void {
     typeof identity.displayName !== "string" ||
     !identity.displayName.trim()
   ) {
-    throw new BadRequestException("Invalid player identity.");
+    throw new ApiMessageException("INVALID_PLAYER_IDENTITY", HttpStatus.BAD_REQUEST);
   }
 
   if (identity.type === "ACCOUNT") {
@@ -51,7 +53,7 @@ function assertValidIdentity(identity: PlayerIdentity): void {
       !identity.userId.trim() ||
       identity.guestId !== null
     ) {
-      throw new BadRequestException("Invalid account identity.");
+      throw new ApiMessageException("INVALID_ACCOUNT_IDENTITY", HttpStatus.BAD_REQUEST);
     }
     return;
   }
@@ -62,12 +64,12 @@ function assertValidIdentity(identity: PlayerIdentity): void {
       !identity.guestId.trim() ||
       identity.userId !== null
     ) {
-      throw new BadRequestException("Invalid guest identity.");
+      throw new ApiMessageException("INVALID_GUEST_IDENTITY", HttpStatus.BAD_REQUEST);
     }
     return;
   }
 
-  throw new BadRequestException("Unsupported player identity type.");
+  throw new ApiMessageException("UNSUPPORTED_PLAYER_IDENTITY_TYPE", HttpStatus.BAD_REQUEST);
 }
 
 function normalizeJson(value: unknown, fieldName: string): unknown {
@@ -108,7 +110,7 @@ export class SkipRoundService {
     assertValidIdentity(identity);
 
     if (!matchId?.trim() || !roundId?.trim()) {
-      throw new BadRequestException("Match ID and round ID are required.");
+      throw new ApiMessageException("MATCH_AND_ROUND_IDS_REQUIRED", HttpStatus.BAD_REQUEST);
     }
 
     const command: EngineCommand<SkipRoundPayload> = {
@@ -135,13 +137,11 @@ export class SkipRoundService {
         });
 
         if (!matchReference) {
-          throw new NotFoundException("Match not found.");
+          throw new ApiMessageException("MATCH_NOT_FOUND", HttpStatus.NOT_FOUND);
         }
 
         if (!matchReference.roomId) {
-          throw new BadRequestException(
-            "Match has no room associated with it.",
-          );
+          throw new ApiMessageException("MATCH_HAS_NO_ROOM", HttpStatus.BAD_REQUEST);
         }
 
         const lockedRooms = await tx.$queryRaw<Array<{ id: string }>>`
@@ -152,7 +152,7 @@ export class SkipRoundService {
         `;
 
         if (lockedRooms.length !== 1) {
-          throw new NotFoundException("Room not found.");
+          throw new ApiMessageException("ROOM_NOT_FOUND", HttpStatus.NOT_FOUND);
         }
 
         const lockedMatches = await tx.$queryRaw<Array<{ id: string }>>`
@@ -163,7 +163,7 @@ export class SkipRoundService {
         `;
 
         if (lockedMatches.length !== 1) {
-          throw new NotFoundException("Match not found.");
+          throw new ApiMessageException("MATCH_NOT_FOUND", HttpStatus.NOT_FOUND);
         }
 
         const match = await tx.gameMatch.findUnique({
@@ -177,25 +177,19 @@ export class SkipRoundService {
         });
 
         if (!match) {
-          throw new NotFoundException("Match not found.");
+          throw new ApiMessageException("MATCH_NOT_FOUND", HttpStatus.NOT_FOUND);
         }
 
         if (match.roomId !== matchReference.roomId) {
-          throw new ConflictException(
-            "Match room changed while acquiring locks.",
-          );
+          throw new ApiMessageException("MATCH_ROOM_CHANGED", HttpStatus.CONFLICT);
         }
 
         if (match.status !== MatchStatus.IN_PROGRESS) {
-          throw new ConflictException(
-            "Only an IN_PROGRESS match can skip a round.",
-          );
+          throw new ApiMessageException("MATCH_NOT_IN_PROGRESS", HttpStatus.CONFLICT);
         }
 
         if (!match.room) {
-          throw new BadRequestException(
-            "Match has no room associated with it.",
-          );
+          throw new ApiMessageException("MATCH_HAS_NO_ROOM", HttpStatus.BAD_REQUEST);
         }
 
         const host = match.room.players.find((player) =>
@@ -205,15 +199,13 @@ export class SkipRoundService {
         );
 
         if (!host || match.room.hostPlayerId !== host.id) {
-          throw new ForbiddenException(
-            "Only the room host can skip a round.",
-          );
+          throw new ApiMessageException("ONLY_HOST_CAN_SKIP_ROUND", HttpStatus.FORBIDDEN);
         }
 
         const round = match.rounds.find((item) => item.id === roundId);
 
         if (!round) {
-          throw new NotFoundException("Round not found in this match.");
+          throw new ApiMessageException("ROUND_NOT_FOUND", HttpStatus.NOT_FOUND);
         }
 
         const activeRounds = match.rounds.filter(
@@ -225,9 +217,7 @@ export class SkipRoundService {
           activeRounds[0].id !== round.id ||
           round.status !== MatchRoundStatus.IN_PROGRESS
         ) {
-          throw new ConflictException(
-            "The match must have exactly one active round to skip.",
-          );
+          throw new ApiMessageException("INVALID_ACTIVE_ROUND_STATE", HttpStatus.CONFLICT);
         }
 
         const gameModule = this.moduleRegistry.get(
@@ -242,17 +232,13 @@ export class SkipRoundService {
           manifest.version !== match.gameVersion ||
           manifest.configVersion !== match.configVersion
         ) {
-          throw new ConflictException(
-            "Game module version does not match the match snapshot.",
-          );
+          throw new ApiMessageException("GAME_MODULE_VERSION_MISMATCH", HttpStatus.CONFLICT);
         }
 
         const settings = match.config === null ? {} : match.config;
 
         if (!isJsonObject(settings)) {
-          throw new BadRequestException(
-            "Match configuration must be a JSON object.",
-          );
+          throw new ApiMessageException("INVALID_MATCH_CONFIGURATION", HttpStatus.BAD_REQUEST);
         }
 
         const context = GameModuleContextFactory.create(match, settings);
@@ -263,10 +249,10 @@ export class SkipRoundService {
         );
 
         if (!validation.valid) {
-          throw new BadRequestException({
-            message: validation.reason ?? "Round cannot be skipped.",
-            code: validation.code ?? "ROUND_SKIP_REJECTED",
-          });
+          if (validation.reason !== null && validation.reason !== undefined) {
+  throw new BadRequestException({ message: validation.reason, code: validation.code ?? "ROUND_SKIP_REJECTED" });
+}
+throw new ApiMessageException("ROUND_SKIP_REJECTED", HttpStatus.BAD_REQUEST, validation.code ?? "ROUND_SKIP_REJECTED");
         }
 
         const proposal = await gameModule.handleRoundSkip(
@@ -279,9 +265,7 @@ export class SkipRoundService {
           typeof proposal !== "object" ||
           !("gameState" in proposal)
         ) {
-          throw new BadRequestException(
-            "Game module returned an invalid round skip proposal.",
-          );
+          throw new ApiMessageException("INVALID_ROUND_SKIP_PROPOSAL", HttpStatus.BAD_REQUEST);
         }
 
         const normalizedState = normalizeJson(
@@ -293,9 +277,7 @@ export class SkipRoundService {
 
         if (proposal.metadata !== undefined) {
           if (!isJsonObject(proposal.metadata)) {
-            throw new BadRequestException(
-              "Game module returned invalid round metadata.",
-            );
+            throw new ApiMessageException("INVALID_ROUND_METADATA", HttpStatus.BAD_REQUEST);
           }
 
           normalizedMetadata = normalizeJson(
@@ -333,9 +315,7 @@ export class SkipRoundService {
         });
 
         if (roundUpdate.count !== 1) {
-          throw new ConflictException(
-            "Round lifecycle changed while skipping the round.",
-          );
+          throw new ApiMessageException("ROUND_LIFECYCLE_CHANGED", HttpStatus.CONFLICT);
         }
 
         await this.timerService.cancelRoundTimersInTransaction(
@@ -361,9 +341,7 @@ export class SkipRoundService {
         });
 
         if (matchUpdate.count !== 1) {
-          throw new ConflictException(
-            "Match was changed by another operation. Retry with a new command ID.",
-          );
+          throw new ApiMessageException("MATCH_CHANGED_RETRY_COMMAND", HttpStatus.CONFLICT);
         }
 
         await this.outboxService.enqueue(tx, {

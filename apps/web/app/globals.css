@@ -39,7 +39,6 @@ body {
     var(--background);
   color: var(--foreground);
   font-family: Arial, Tahoma, sans-serif;
-  direction: rtl;
   -webkit-font-smoothing: antialiased;
 }
 

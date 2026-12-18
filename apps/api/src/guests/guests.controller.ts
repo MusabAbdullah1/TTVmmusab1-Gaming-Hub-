@@ -8,9 +8,10 @@ import {
   Req,
   Res,
   UseGuards,
-  UnauthorizedException,
+  HttpStatus,
 } from "@nestjs/common";
 import { Request, Response } from "express";
+import { ApiMessageException } from "../common/i18n/api-message.exception";
 import { Throttle, ThrottlerGuard } from "@nestjs/throttler";
 
 import { GuestsService } from "./guests.service";
@@ -58,7 +59,7 @@ export class GuestsController {
     const token = guestCookie?.slice("guest_session=".length);
 
     if (!token) {
-      throw new UnauthorizedException("Guest session not found");
+      throw new ApiMessageException("GUEST_SESSION_NOT_FOUND", HttpStatus.UNAUTHORIZED);
     }
 
     const guest = await this.guestsService.findGuestByToken(token);
@@ -70,7 +71,7 @@ export class GuestsController {
         secure: process.env.NODE_ENV === "production",
       });
 
-      throw new UnauthorizedException("Guest session expired or invalid");
+      throw new ApiMessageException("GUEST_SESSION_INVALID_OR_EXPIRED", HttpStatus.UNAUTHORIZED);
     }
 
     return { guest };

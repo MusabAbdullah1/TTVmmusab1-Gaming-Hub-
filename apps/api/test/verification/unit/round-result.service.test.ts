@@ -1,13 +1,16 @@
-﻿import assert = require("node:assert/strict");
+import assert = require("node:assert/strict");
 import { test } from "node:test";
-import {
-  BadRequestException,
-  ConflictException,
-} from "@nestjs/common";
 
 import { RoundResultService } from "../../../src/games/engine/round-result.service";
 import { MatchRoundStatus } from "../../../src/games/engine/contracts";
-
+import { HttpException } from "@nestjs/common";
+function expectHttpStatus(status: number) {
+  return (error: any) => {
+    assert.ok(error instanceof HttpException);
+    assert.equal(error.getStatus(), status);
+    return true;
+  };
+}
 function createFixture() {
   const participantUpdates: any[] = [];
   const resultCreateManyCalls: any[] = [];
@@ -290,7 +293,7 @@ test("rejects a proposal for a different round", async () => {
     complete(fixture, {
       proposal: { ...fixture.proposal, roundId: "round-other" },
     }),
-    BadRequestException,
+    expectHttpStatus(400),
   );
 
   assert.equal(fixture.participantUpdates.length, 0);
@@ -304,7 +307,7 @@ test("rejects a round that is not in progress", async () => {
     complete(fixture, {
       round: { ...fixture.round, status: MatchRoundStatus.PENDING },
     }),
-    BadRequestException,
+    expectHttpStatus(400),
   );
 
   assert.equal(fixture.participantUpdates.length, 0);
@@ -316,7 +319,7 @@ test("rejects invalid match identifiers and timestamps", async () => {
 
     await assert.rejects(
       complete(fixture, { matchId }),
-      BadRequestException,
+      expectHttpStatus(400),
     );
   }
 
@@ -329,7 +332,7 @@ test("rejects invalid match identifiers and timestamps", async () => {
 
     await assert.rejects(
       complete(fixture, { now: now as any }),
-      BadRequestException,
+      expectHttpStatus(400),
     );
   }
 });
@@ -351,7 +354,7 @@ test("rejects duplicated or invalid match participants", async () => {
 
     await assert.rejects(
       complete(fixture, { participants }),
-      BadRequestException,
+      expectHttpStatus(400),
     );
 
     assert.equal(fixture.participantUpdates.length, 0);
@@ -395,7 +398,7 @@ test("rejects unknown and duplicated participant results", async () => {
       complete(fixture, {
         proposal: { ...fixture.proposal, results },
       }),
-      BadRequestException,
+      expectHttpStatus(400),
     );
 
     assert.equal(fixture.participantUpdates.length, 0);
@@ -425,7 +428,7 @@ test("rejects score deltas outside signed 32-bit integer boundaries", async () =
           ],
         },
       }),
-      BadRequestException,
+      expectHttpStatus(400),
     );
   }
 });
@@ -476,7 +479,7 @@ test("rejects placements that are not positive safe 32-bit integers", async () =
           ],
         },
       }),
-      BadRequestException,
+      expectHttpStatus(400),
     );
   }
 });
@@ -498,7 +501,7 @@ test("rejects placement gaps instead of accepting non-dense ranking", async () =
 
   await assert.rejects(
     complete(fixture),
-    BadRequestException,
+    expectHttpStatus(400),
   );
 
   assert.equal(fixture.participantUpdates.length, 0);
@@ -519,7 +522,7 @@ test("rejects a final score that overflows signed 32-bit range", async () => {
 
   await assert.rejects(
     complete(fixture),
-    BadRequestException,
+    expectHttpStatus(400),
   );
 
   assert.equal(fixture.participantUpdates.length, 0);
@@ -540,7 +543,7 @@ test("rejects a final score that underflows signed 32-bit range", async () => {
 
   await assert.rejects(
     complete(fixture),
-    BadRequestException,
+    expectHttpStatus(400),
   );
 
   assert.equal(fixture.participantUpdates.length, 0);
@@ -564,7 +567,7 @@ test("rejects non-object participant and round metadata", async () => {
           ],
         },
       }),
-      BadRequestException,
+      expectHttpStatus(400),
     );
 
     assert.equal(fixture.participantUpdates.length, 0);
@@ -576,7 +579,7 @@ test("rejects non-object participant and round metadata", async () => {
     complete(fixture, {
       proposal: { ...fixture.proposal, metadata: [] },
     }),
-    BadRequestException,
+    expectHttpStatus(400),
   );
 });
 
@@ -591,21 +594,21 @@ test("rejects circular metadata and metadata containing BigInt", async () => {
       complete(fixture, {
         proposal: { ...fixture.proposal, metadata },
       }),
-      BadRequestException,
+      expectHttpStatus(400),
     );
 
     assert.equal(fixture.participantUpdates.length, 0);
   }
 });
 
-test("throws ConflictException when a participant score changed concurrently", async () => {
+test("throws a conflict when a participant score changed concurrently", async () => {
   const fixture = createFixture();
 
   fixture.tx.matchParticipant.updateMany = async () => ({ count: 0 });
 
   await assert.rejects(
     complete(fixture),
-    ConflictException,
+    expectHttpStatus(409),
   );
 
   assert.equal(fixture.resultCreateManyCalls.length, 0);
@@ -613,14 +616,14 @@ test("throws ConflictException when a participant score changed concurrently", a
   assert.equal(fixture.timerCalls.length, 0);
 });
 
-test("throws ConflictException when the round lifecycle changed concurrently", async () => {
+test("throws a conflict when the round lifecycle changed concurrently", async () => {
   const fixture = createFixture();
 
   fixture.tx.matchRound.updateMany = async () => ({ count: 0 });
 
   await assert.rejects(
     complete(fixture),
-    ConflictException,
+    expectHttpStatus(409),
   );
 
   assert.equal(fixture.participantUpdates.length, 2);

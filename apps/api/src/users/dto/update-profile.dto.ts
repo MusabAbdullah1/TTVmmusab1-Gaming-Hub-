@@ -17,9 +17,7 @@ export class UpdateProfileDto {
   @IsString()
   @MinLength(3)
   @MaxLength(20)
-  @Matches(/^[a-zA-Z0-9_]+$/, {
-    message: "Username can only contain letters, numbers and underscores",
-  })
+  @Matches(/^[a-zA-Z0-9_]+$/, { context: { translationKey: "matchesProfileUsername" } })
   username?: string;
 
   @IsOptional()

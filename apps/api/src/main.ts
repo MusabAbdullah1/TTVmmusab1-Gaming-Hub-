@@ -5,6 +5,10 @@ import { NestFactory } from "@nestjs/core";
 import { ValidationPipe } from "@nestjs/common";
 import { NestExpressApplication } from "@nestjs/platform-express";
 import { AppModule } from "./app.module";
+import { ApiValidationException } from "./common/i18n/api-validation.exception";
+import { ApiValidationExceptionFilter } from "./common/i18n/api-validation-exception.filter";
+import { ApiMessageExceptionFilter } from "./common/i18n/api-message-exception.filter";
+import { ApiResponseI18nInterceptor } from "./common/i18n/api-response-i18n.interceptor";
 
 dotenv.config({
   path: path.resolve(process.cwd(), "../../.env"),
@@ -24,8 +28,13 @@ async function bootstrap() {
       whitelist: true,
       forbidNonWhitelisted: true,
       transform: true,
+      exceptionFactory: (errors) => new ApiValidationException(errors),
     }),
   );
+
+  app.useGlobalFilters(new ApiValidationExceptionFilter(), new ApiMessageExceptionFilter());
+
+  app.useGlobalInterceptors(new ApiResponseI18nInterceptor());
 
   app.enableShutdownHooks();
 
@@ -50,3 +59,4 @@ async function bootstrap() {
 }
 
 bootstrap();
+

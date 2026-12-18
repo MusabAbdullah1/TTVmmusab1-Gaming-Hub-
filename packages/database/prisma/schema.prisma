@@ -120,6 +120,147 @@ enum MatchTimerEventType {
   COMPLETED
   CANCELLED
 }
+enum PlatformOwnerType {
+  PRIMARY_OWNER
+  OWNER
+  BACKUP_OWNER
+}
+
+enum PlatformOwnerStatus {
+  ACTIVE
+  SUSPENDED
+  REMOVED
+}
+
+enum OwnershipHistoryAction {
+  APPOINTED
+  PROMOTED
+  ROLE_CHANGED
+  SUSPENDED
+  RESTORED
+  REMOVED
+}
+
+enum BackupOwnerHistoryAction {
+  APPOINTED
+  REPLACED
+  UNASSIGNED
+}
+
+enum OwnershipProcessType {
+  NONE
+  VOLUNTARY_TRANSFER
+  EMERGENCY
+}
+
+enum OwnershipTransferType {
+  VOLUNTARY
+  EMERGENCY
+}
+
+enum OwnershipTransferStatus {
+  PENDING
+  COMPLETED
+  CANCELLED
+  REJECTED
+  FAILED
+}
+
+enum OwnershipEmergencyStatus {
+  PENDING_VERIFICATION
+  OBJECTION_WINDOW
+  ACTIVE
+  COMPLETED
+  CANCELLED
+  FAILED
+}
+
+enum OwnershipEmergencyHistoryAction {
+  REQUESTED
+  VERIFIED
+  OBJECTION_SUBMITTED
+  OBJECTION_FAILED
+  ACTIVATED
+  CANCELLED
+  COMPLETED
+  BACKUP_INELIGIBLE
+}
+
+enum OwnershipRecoveryStatus {
+  PENDING
+  COMPLETED
+  CANCELLED
+  FAILED
+}
+
+enum OwnershipVerificationType {
+  RECOVERY_CODE
+  AUTHENTICATOR
+  SECURITY_KEY
+  EMERGENCY_VERIFICATION
+  PRIMARY_OWNER_OBJECTION
+  PASSWORD_REAUTH
+}
+
+enum OwnershipVerificationStatus {
+  SUCCEEDED
+  FAILED
+  LOCKED
+}
+
+enum OwnershipSecurityMethodType {
+  AUTHENTICATOR
+  PHYSICAL_SECURITY_KEY
+  RECOVERY_CODES
+}
+
+enum OwnershipSecurityMethodStatus {
+  ACTIVE
+  DISABLED
+  REVOKED
+}
+
+enum OwnershipSecurityMethodHistoryAction {
+  ADDED
+  ACTIVATED
+  DISABLED
+  REVOKED
+  REPLACED
+}
+
+enum OwnershipRecoveryCodeSetStatus {
+  ACTIVE
+  REPLACED
+  REVOKED
+  EXHAUSTED
+}
+
+enum OwnershipRecoveryCodeStatus {
+  ACTIVE
+  USED
+  REVOKED
+}
+
+enum SecurityOutboxStatus {
+  PENDING
+  PROCESSING
+  PROCESSED
+  FAILED
+}
+
+enum SecurityNotificationChannel {
+  IN_APP
+  EMAIL
+  PUSH
+  SMS
+}
+
+enum SecurityNotificationDeliveryStatus {
+  PENDING
+  SENT
+  FAILED
+}
+
 
 model User {
   id              String    @id @default(cuid())
@@ -143,6 +284,12 @@ model User {
   roomPlayers         RoomPlayer[]
   matchParticipants   MatchParticipant[]
   userRoles           UserRole[]
+
+    platformOwnerMemberships PlatformOwner[]
+  ownershipSecurityMethods OwnershipSecurityMethod[]
+  ownershipRecoveries      OwnershipRecovery[]
+  ownershipVerificationAttempts OwnershipVerificationAttempt[]
+  securityNotificationDeliveries SecurityNotificationDelivery[]
 }
 
 model AuthSession {
@@ -507,6 +654,11 @@ model AuditLog {
   userAgent   String?
   createdAt   DateTime @default(now())
 
+    correctsRecordId String?
+  corrects         AuditLog?  @relation("AuditLogCorrections", fields: [correctsRecordId], references: [id], onDelete: Restrict)
+  corrections      AuditLog[] @relation("AuditLogCorrections")
+
+  @@index([correctsRecordId])
   @@index([actorUserId, createdAt])
   @@index([entityType, entityId])
   @@index([createdAt])
@@ -726,3 +878,355 @@ model MatchTimerEvent {
   @@index([timerId, occurredAt])
   @@index([matchId, occurredAt])
 }
+
+// ============================================================
+// Platform Ownership
+// ============================================================
+
+model PlatformOwnership {
+  id                    String               @id @default("platform")
+  primaryOwnerId        String               @unique
+  backupOwnerId         String?              @unique
+  activeProcessType     OwnershipProcessType @default(NONE)
+  activeProcessId       String?
+  createdAt             DateTime             @default(now())
+  updatedAt             DateTime             @updatedAt
+
+  primaryOwner PlatformOwner  @relation("PrimaryPlatformOwner", fields: [primaryOwnerId], references: [id], onDelete: Restrict)
+  backupOwner  PlatformOwner? @relation("BackupPlatformOwner", fields: [backupOwnerId], references: [id], onDelete: Restrict)
+
+  @@index([activeProcessType, activeProcessId])
+}
+
+model PlatformOwner {
+  id          String             @id @default(cuid())
+  userId      String
+  type        PlatformOwnerType
+  status      PlatformOwnerStatus @default(ACTIVE)
+  appointedAt DateTime           @default(now())
+  suspendedAt DateTime?
+  removedAt   DateTime?
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  primaryOwnership PlatformOwnership? @relation("PrimaryPlatformOwner")
+  backupOwnership  PlatformOwnership? @relation("BackupPlatformOwner")
+
+  ownershipHistory OwnershipHistory[] @relation("OwnershipHistoryMembership")
+  backupHistory    BackupOwnerHistory[] @relation("BackupHistoryMembership")
+
+  outgoingTransfers OwnershipTransfer[] @relation("TransferFromOwner")
+  incomingTransfers OwnershipTransfer[] @relation("TransferToOwner")
+
+  emergenciesAsPrimary OwnershipEmergency[] @relation("EmergencyPrimaryOwner")
+  emergenciesAsBackup  OwnershipEmergency[] @relation("EmergencyBackupOwner")
+
+  @@index([userId, status])
+  @@index([type, status])
+}
+
+model OwnershipHistory {
+  id             String                @id @default(cuid())
+  ownerId        String
+  action         OwnershipHistoryAction
+  previousType   PlatformOwnerType?
+  newType        PlatformOwnerType?
+  reason         String
+  actorUserId    String
+  metadata       Json?
+  createdAt      DateTime              @default(now())
+
+  owner PlatformOwner @relation("OwnershipHistoryMembership", fields: [ownerId], references: [id], onDelete: Restrict)
+
+  @@index([ownerId, createdAt])
+  @@index([actorUserId, createdAt])
+}
+
+model BackupOwnerHistory {
+  id          String                   @id @default(cuid())
+  ownerId     String?
+  action      BackupOwnerHistoryAction
+  previousOwnerId String?
+  reason      String
+  actorUserId String
+  createdAt   DateTime                 @default(now())
+
+  owner PlatformOwner? @relation("BackupHistoryMembership", fields: [ownerId], references: [id], onDelete: Restrict)
+
+  @@index([createdAt])
+  @@index([actorUserId, createdAt])
+}
+
+// ============================================================
+// Ownership Transfer
+// ============================================================
+
+model OwnershipTransfer {
+  id              String                  @id @default(cuid())
+  type            OwnershipTransferType
+  status          OwnershipTransferStatus @default(PENDING)
+  fromOwnerId     String
+  toOwnerId       String
+  emergencyId     String?                 @unique
+  reason          String
+  requestedAt     DateTime                @default(now())
+  scheduledAt     DateTime?
+  completedAt     DateTime?
+  cancelledAt     DateTime?
+  actorUserId     String
+  cancellationReason String?
+  metadata        Json?
+  createdAt       DateTime                @default(now())
+  updatedAt       DateTime                @updatedAt
+
+  fromOwner PlatformOwner @relation("TransferFromOwner", fields: [fromOwnerId], references: [id], onDelete: Restrict)
+  toOwner   PlatformOwner @relation("TransferToOwner", fields: [toOwnerId], references: [id], onDelete: Restrict)
+
+  emergency OwnershipEmergency? @relation("EmergencyTransfer", fields: [emergencyId], references: [id], onDelete: Restrict)
+
+  @@index([status, type])
+  @@index([fromOwnerId, createdAt])
+  @@index([toOwnerId, createdAt])
+  @@index([requestedAt])
+}
+
+// ============================================================
+// Ownership Emergency
+// ============================================================
+
+model OwnershipEmergency {
+  id                     String                   @id @default(cuid())
+  primaryOwnerId         String
+  backupOwnerId          String
+  status                 OwnershipEmergencyStatus @default(PENDING_VERIFICATION)
+  reason                 String
+  requestedAt            DateTime                 @default(now())
+  verifiedAt             DateTime?
+  objectionWindowEndsAt  DateTime?
+  activatedAt            DateTime?
+  automaticTransferAt    DateTime?
+  completedAt            DateTime?
+  cancelledAt            DateTime?
+  objectionFailedAttempts Int                     @default(0)
+  objectionLockedUntil   DateTime?
+  lastObjectionAttemptAt DateTime?
+  metadata               Json?
+  createdAt              DateTime                 @default(now())
+  updatedAt              DateTime                 @updatedAt
+
+  primaryOwner PlatformOwner @relation("EmergencyPrimaryOwner", fields: [primaryOwnerId], references: [id], onDelete: Restrict)
+  backupOwner  PlatformOwner @relation("EmergencyBackupOwner", fields: [backupOwnerId], references: [id], onDelete: Restrict)
+
+  transfer OwnershipTransfer? @relation("EmergencyTransfer")
+  history  OwnershipEmergencyHistory[]
+
+  @@index([status, requestedAt])
+  @@index([backupOwnerId, status])
+  @@index([automaticTransferAt])
+    verificationAttempts OwnershipVerificationAttempt[]
+}
+
+model OwnershipEmergencyHistory {
+  id          String                         @id @default(cuid())
+  emergencyId String
+  action      OwnershipEmergencyHistoryAction
+  actorUserId String?
+  reason      String?
+  metadata    Json?
+  createdAt   DateTime                       @default(now())
+
+  emergency OwnershipEmergency @relation(fields: [emergencyId], references: [id], onDelete: Restrict)
+
+  @@index([emergencyId, createdAt])
+  @@index([actorUserId, createdAt])
+}
+
+// ============================================================
+// Ownership Recovery
+// ============================================================
+
+model OwnershipRecovery {
+  id              String                  @id @default(cuid())
+  userId          String
+  codeSetId       String?
+  status          OwnershipRecoveryStatus @default(PENDING)
+  reason          String?
+  requestedAt     DateTime                @default(now())
+  waitEndsAt      DateTime?
+  completedAt     DateTime?
+  cancelledAt     DateTime?
+  failedAttempts  Int                     @default(0)
+  lockedUntil     DateTime?
+  metadata        Json?
+  createdAt       DateTime                @default(now())
+  updatedAt       DateTime                @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+  codeSet OwnershipRecoveryCodeSet? @relation(fields: [codeSetId], references: [id], onDelete: Restrict)
+  verificationAttempts OwnershipVerificationAttempt[]
+
+  @@index([userId, status])
+  @@index([status, waitEndsAt])
+  @@index([lockedUntil])
+}
+
+// ============================================================
+// Ownership Security Methods
+// ============================================================
+
+model OwnershipSecurityMethod {
+  id              String                       @id @default(cuid())
+  userId          String
+  type            OwnershipSecurityMethodType
+  status          OwnershipSecurityMethodStatus @default(ACTIVE)
+  name            String?
+  encryptedSecret String?
+  credentialId    String?                      @unique
+  publicKey       String?
+  lastUsedAt      DateTime?
+  activatedAt     DateTime                     @default(now())
+  disabledAt      DateTime?
+  revokedAt       DateTime?
+  metadata        Json?
+  createdAt       DateTime                     @default(now())
+  updatedAt       DateTime                     @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  history OwnershipSecurityMethodHistory[]
+  recoveryCodeSets OwnershipRecoveryCodeSet[]
+  verificationAttempts OwnershipVerificationAttempt[]
+
+  @@index([userId, type, status])
+}
+
+model OwnershipSecurityMethodHistory {
+  id             String                              @id @default(cuid())
+  securityMethodId String
+  action         OwnershipSecurityMethodHistoryAction
+  actorUserId    String?
+  reason         String?
+  metadata       Json?
+  createdAt      DateTime                            @default(now())
+
+  securityMethod OwnershipSecurityMethod @relation(fields: [securityMethodId], references: [id], onDelete: Restrict)
+
+  @@index([securityMethodId, createdAt])
+  @@index([actorUserId, createdAt])
+}
+
+// ============================================================
+// Recovery Code Sets
+// ============================================================
+
+model OwnershipRecoveryCodeSet {
+  id              String                         @id @default(cuid())
+  securityMethodId String
+  status          OwnershipRecoveryCodeSetStatus @default(ACTIVE)
+  generatedAt     DateTime                       @default(now())
+  replacedAt      DateTime?
+  revokedAt       DateTime?
+  exhaustedAt     DateTime?
+  metadata        Json?
+
+  securityMethod OwnershipSecurityMethod @relation(fields: [securityMethodId], references: [id], onDelete: Restrict)
+  codes OwnershipRecoveryCode[]
+  recoveries OwnershipRecovery[]
+
+  @@index([securityMethodId, status])
+}
+
+model OwnershipRecoveryCode {
+  id          String                    @id @default(cuid())
+  codeSetId   String
+  codeHash    String                    @unique
+  status      OwnershipRecoveryCodeStatus @default(ACTIVE)
+  usedAt      DateTime?
+  createdAt   DateTime                  @default(now())
+
+  codeSet OwnershipRecoveryCodeSet @relation(fields: [codeSetId], references: [id], onDelete: Restrict)
+
+  @@index([codeSetId, status])
+}
+
+// ============================================================
+// Ownership Verification Attempts
+// ============================================================
+
+model OwnershipVerificationAttempt {
+  id              String                     @id @default(cuid())
+  userId          String
+  recoveryId      String?
+  emergencyId     String?
+  securityMethodId String?
+  type            OwnershipVerificationType
+  status          OwnershipVerificationStatus
+  context         Json?
+  ipAddress       String?
+  userAgent       String?
+  attemptedAt     DateTime                   @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+  recovery OwnershipRecovery? @relation(fields: [recoveryId], references: [id], onDelete: Restrict)
+  emergency OwnershipEmergency? @relation(fields: [emergencyId], references: [id], onDelete: Restrict)
+  securityMethod OwnershipSecurityMethod? @relation(fields: [securityMethodId], references: [id], onDelete: Restrict)
+
+  @@index([userId, attemptedAt])
+  @@index([recoveryId, attemptedAt])
+  @@index([emergencyId, attemptedAt])
+  @@index([type, status, attemptedAt])
+}
+
+// ============================================================
+// Security Outbox
+// ============================================================
+
+model SecurityOutboxEvent {
+  id            String             @id @default(cuid())
+  eventId       String             @unique @default(cuid())
+  eventType     String
+  payload       Json
+  status        SecurityOutboxStatus @default(PENDING)
+  attempts      Int                @default(0)
+  maxAttempts   Int                @default(5)
+  nextAttemptAt DateTime?
+  lockedAt      DateTime?
+  processedAt  DateTime?
+  lastError     String?
+  createdAt     DateTime           @default(now())
+  updatedAt     DateTime           @updatedAt
+
+  deliveries SecurityNotificationDelivery[]
+
+  @@index([status, nextAttemptAt])
+  @@index([eventType, createdAt])
+}
+
+// ============================================================
+// Security Notification Deliveries
+// ============================================================
+
+model SecurityNotificationDelivery {
+  id          String                           @id @default(cuid())
+  eventId     String
+  userId      String
+  channel     SecurityNotificationChannel
+  status      SecurityNotificationDeliveryStatus @default(PENDING)
+  attempts    Int                              @default(0)
+  maxAttempts Int                              @default(5)
+  nextAttemptAt DateTime?
+  sentAt      DateTime?
+  lastError   String?
+  createdAt   DateTime                         @default(now())
+  updatedAt   DateTime                         @updatedAt
+
+  event SecurityOutboxEvent @relation(fields: [eventId], references: [eventId], onDelete: Restrict)
+  user  User                @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@unique([eventId, userId, channel])
+  @@index([userId, createdAt])
+  @@index([status, nextAttemptAt])
+}
+

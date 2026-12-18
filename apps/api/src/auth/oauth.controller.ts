@@ -1,4 +1,4 @@
-﻿
+
 import {
   Controller,
   Get,
@@ -7,10 +7,10 @@ import {
   Param,
   Req,
   Res,
-  UnauthorizedException,
-  BadRequestException,
+  HttpStatus,
 } from "@nestjs/common";
 
+import { ApiMessageException } from "../common/i18n/api-message.exception";
 import { AuthService } from "./auth.service";
 import { OAuthService } from "./oauth.service";
 import { timingSafeEqual } from "node:crypto";
@@ -51,7 +51,7 @@ export class OAuthController {
     const token = this.getCookie(request, "auth_session");
 
     if (!token) {
-      throw new UnauthorizedException("Session not found");
+      throw new ApiMessageException("SESSION_NOT_FOUND", HttpStatus.UNAUTHORIZED);
     }
 
     return token;
@@ -63,7 +63,7 @@ export class OAuthController {
     if (
       !["GOOGLE", "TWITCH", "KICK", "TIKTOK"].includes(provider)
     ) {
-      throw new BadRequestException("Unsupported OAuth provider");
+      throw new ApiMessageException("OAUTH_PROVIDER_UNSUPPORTED", HttpStatus.BAD_REQUEST);
     }
 
     return provider as OAuthProvider;
@@ -211,13 +211,11 @@ export class OAuthController {
       const providerError = request.query?.error;
 
       if (providerError || typeof code !== "string") {
-        throw new BadRequestException(
-          "OAuth authorization was not completed",
-        );
+        throw new ApiMessageException("OAUTH_AUTHORIZATION_INCOMPLETE", HttpStatus.BAD_REQUEST);
       }
 
       if (typeof state !== "string") {
-        throw new BadRequestException("OAuth state is missing");
+        throw new ApiMessageException("OAUTH_STATE_MISSING", HttpStatus.BAD_REQUEST);
       }
 
       const payload = this.oauthService.verifyState(state);
@@ -226,7 +224,7 @@ export class OAuthController {
         payload.provider !== provider ||
         (payload.mode !== "link" && payload.mode !== "login")
       ) {
-        throw new BadRequestException("OAuth state mismatch");
+        throw new ApiMessageException("OAUTH_STATE_MISMATCH", HttpStatus.BAD_REQUEST);
       }
 
       mode = payload.mode;
@@ -244,18 +242,14 @@ export class OAuthController {
           Buffer.from(payload.nonce),
         )
       ) {
-        throw new UnauthorizedException(
-          "OAuth state verification failed",
-        );
+        throw new ApiMessageException("OAUTH_STATE_VERIFICATION_FAILED", HttpStatus.UNAUTHORIZED);
       }
 
       let userId: string | null = null;
 
       if (mode === "link") {
         if (!payload.uid) {
-          throw new UnauthorizedException(
-            "OAuth account owner is missing",
-          );
+          throw new ApiMessageException("OAUTH_ACCOUNT_OWNER_MISSING", HttpStatus.UNAUTHORIZED);
         }
 
         const sessionToken = this.getToken(request);
@@ -263,14 +257,12 @@ export class OAuthController {
           await this.authService.getCurrentUser(sessionToken);
 
         if (currentUser.user.id !== payload.uid) {
-          throw new UnauthorizedException(
-            "OAuth session does not match",
-          );
+          throw new ApiMessageException("OAUTH_SESSION_MISMATCH", HttpStatus.UNAUTHORIZED);
         }
 
         userId = currentUser.user.id;
       } else if (payload.uid !== null) {
-        throw new UnauthorizedException("Invalid login state");
+        throw new ApiMessageException("OAUTH_LOGIN_STATE_INVALID", HttpStatus.UNAUTHORIZED);
       }
 
         const codeVerifier =
@@ -279,7 +271,7 @@ export class OAuthController {
             : undefined;
             
       if (provider === "KICK" && !codeVerifier) {
-        throw new UnauthorizedException("Kick PKCE verifier is missing");
+        throw new ApiMessageException("OAUTH_PKCE_VERIFIER_MISSING", HttpStatus.UNAUTHORIZED);
       }
 
       const tokenData = await this.oauthService.exchangeCode(
@@ -290,9 +282,7 @@ export class OAuthController {
       const accessToken = tokenData.access_token;
 
       if (typeof accessToken !== "string") {
-        throw new BadRequestException(
-          "OAuth access token is invalid",
-        );
+        throw new ApiMessageException("OAUTH_ACCESS_TOKEN_INVALID", HttpStatus.BAD_REQUEST);
       }
 
       const profile = await this.oauthService.fetchProfile(

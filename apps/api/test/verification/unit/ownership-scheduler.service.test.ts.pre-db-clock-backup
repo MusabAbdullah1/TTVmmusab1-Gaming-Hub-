@@ -1,0 +1,211 @@
+﻿import assert = require("node:assert/strict");
+import { test } from "node:test";
+import { OwnershipSchedulerService } from "../../../src/ownership/services/ownership-scheduler.service";
+
+const now = new Date();
+const primary = {
+  id: "primary-membership",
+  userId: "primary-user",
+  type: "PRIMARY_OWNER",
+  status: "ACTIVE",
+};
+const target = {
+  id: "target-membership",
+  userId: "target-user",
+  type: "OWNER",
+  status: "ACTIVE",
+};
+const transfer = {
+  id: "transfer-1",
+  type: "VOLUNTARY",
+  status: "PENDING",
+  fromOwnerId: primary.id,
+  toOwnerId: target.id,
+  actorUserId: primary.userId,
+  reason: "Approved ownership transfer",
+  scheduledAt: new Date(now.getTime() - 60_000),
+};
+
+function createHarness(options: {
+  activeProcessType?: string;
+  scheduledAt?: Date;
+  primary?: typeof primary;
+  target?: typeof target | null;
+  transferStatus?: string;
+  transactionFails?: boolean;
+} = {}) {
+  const state = {
+    activeProcessType: options.activeProcessType ?? "VOLUNTARY_TRANSFER",
+    activeProcessId: "transfer-1" as string | null,
+    transferStatus: options.transferStatus ?? "PENDING",
+    primaryType: options.primary?.type ?? primary.type,
+    primaryStatus: options.primary?.status ?? primary.status,
+    target: options.target === undefined ? { ...target } : options.target,
+  };
+
+  const calls = {
+    ownerUpdates: [] as unknown[],
+    ownershipUpdates: [] as unknown[],
+    transferUpdates: [] as unknown[],
+    histories: [] as unknown[],
+    audits: [] as unknown[],
+  };
+
+  const tx = {
+    $queryRaw: async () => [{ id: "platform" }],
+    platformOwnership: {
+      findUnique: async () => ({
+        primaryOwnerId: primary.id,
+        activeProcessType: state.activeProcessType,
+        activeProcessId: state.activeProcessId,
+        primaryOwner: {
+          ...primary,
+          type: state.primaryType,
+          status: state.primaryStatus,
+        },
+      }),
+      update: async (args: any) => {
+        calls.ownershipUpdates.push(args);
+        if (args.data.activeProcessType === "NONE") {
+          state.activeProcessType = "NONE";
+          state.activeProcessId = null;
+        }
+        return {};
+      },
+    },
+    ownershipTransfer: {
+      findUnique: async () => ({
+        ...transfer,
+        status: state.transferStatus,
+        scheduledAt: options.scheduledAt ?? transfer.scheduledAt,
+      }),
+      update: async (args: any) => {
+        calls.transferUpdates.push(args);
+        state.transferStatus = args.data.status;
+        return {};
+      },
+    },
+    platformOwner: {
+      findUnique: async () => state.target,
+      update: async (args: any) => {
+        calls.ownerUpdates.push(args);
+        return {};
+      },
+    },
+    ownershipHistory: {
+      create: async (args: any) => {
+        calls.histories.push(args);
+        return {};
+      },
+    },
+    auditLog: {
+      create: async (args: any) => {
+        calls.audits.push(args);
+        return {};
+      },
+    },
+  };
+
+  const prisma = {
+    $transaction: async (callback: (client: any) => Promise<unknown>) => {
+      if (options.transactionFails) {
+        throw new Error("Simulated transaction failure");
+      }
+      return callback(tx);
+    },
+  };
+
+  return {
+    service: new OwnershipSchedulerService(prisma as any),
+    calls,
+    state,
+  };
+}
+
+test("does nothing when there is no active ownership process", async () => {
+  const h = createHarness({ activeProcessType: "NONE" });
+
+  await h.service.processVoluntaryTransfer();
+
+  assert.equal(h.calls.transferUpdates.length, 0);
+  assert.equal(h.calls.ownerUpdates.length, 0);
+  assert.equal(h.calls.histories.length, 0);
+});
+
+test("does not execute a transfer before its scheduled time", async () => {
+  const h = createHarness({
+    scheduledAt: new Date(Date.now() + 60_000),
+  });
+
+  await h.service.processVoluntaryTransfer();
+
+  assert.equal(h.calls.transferUpdates.length, 0);
+  assert.equal(h.calls.ownerUpdates.length, 0);
+  assert.equal(h.calls.histories.length, 0);
+});
+
+test("completes a due transfer and records both ownership changes", async () => {
+  const h = createHarness();
+
+  await h.service.processVoluntaryTransfer();
+
+  assert.equal(h.calls.ownerUpdates.length, 2);
+  assert.equal(h.calls.ownershipUpdates.length, 1);
+  assert.equal(h.calls.transferUpdates.length, 1);
+  assert.equal(h.calls.transferUpdates[0] && (h.calls.transferUpdates[0] as any).data.status, "COMPLETED");
+  assert.equal(h.calls.histories.length, 2);
+  assert.equal(h.calls.audits.length, 1);
+  assert.equal(h.state.activeProcessType, "NONE");
+  assert.equal(h.state.activeProcessId, null);
+});
+
+test("cancels the transfer when the target owner is no longer eligible", async () => {
+  const h = createHarness({
+    target: { ...target, status: "SUSPENDED" },
+  });
+
+  await h.service.processVoluntaryTransfer();
+
+  assert.equal(h.calls.transferUpdates.length, 1);
+  assert.equal((h.calls.transferUpdates[0] as any).data.status, "CANCELLED");
+  assert.equal(h.calls.ownerUpdates.length, 0);
+  assert.equal(h.calls.ownershipUpdates.length, 1);
+  assert.equal(h.calls.audits.length, 1);
+  assert.equal(h.state.activeProcessType, "NONE");
+});
+
+test("cancels the transfer when the current primary owner is no longer eligible", async () => {
+  const h = createHarness({
+    primary: { ...primary, status: "SUSPENDED" },
+  });
+
+  await h.service.processVoluntaryTransfer();
+
+  assert.equal(h.calls.transferUpdates.length, 1);
+  assert.equal((h.calls.transferUpdates[0] as any).data.status, "CANCELLED");
+  assert.equal(h.calls.ownerUpdates.length, 0);
+  assert.equal(h.calls.ownershipUpdates.length, 1);
+  assert.equal(h.calls.audits.length, 1);
+});
+
+test("does not process a transfer that is no longer pending", async () => {
+  const h = createHarness({ transferStatus: "COMPLETED" });
+
+  await h.service.processVoluntaryTransfer();
+
+  assert.equal(h.calls.ownerUpdates.length, 0);
+  assert.equal(h.calls.transferUpdates.length, 0);
+  assert.equal(h.calls.histories.length, 0);
+});
+
+test("handles transaction failure without throwing from the scheduler", async () => {
+  const h = createHarness({ transactionFails: true });
+
+  await assert.doesNotReject(
+    h.service.processVoluntaryTransfer(),
+  );
+
+  assert.equal(h.calls.ownerUpdates.length, 0);
+  assert.equal(h.calls.transferUpdates.length, 0);
+  assert.equal(h.calls.histories.length, 0);
+});

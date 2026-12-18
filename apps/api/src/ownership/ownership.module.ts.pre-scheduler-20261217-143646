@@ -1,0 +1,13 @@
+﻿import { Module } from "@nestjs/common";
+import { AuthModule } from "../auth/auth.module";
+import { OwnershipController } from "./controllers/ownership.controller";
+import { OwnershipAuthGuard } from "./guards/ownership-auth.guard";
+import { OwnershipService } from "./services/ownership.service";
+
+@Module({
+  imports: [AuthModule],
+  controllers: [OwnershipController],
+  providers: [OwnershipAuthGuard, OwnershipService],
+  exports: [OwnershipAuthGuard, OwnershipService],
+})
+export class OwnershipModule {}
