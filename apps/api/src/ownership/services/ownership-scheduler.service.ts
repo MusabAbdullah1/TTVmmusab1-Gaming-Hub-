@@ -1,17 +1,18 @@
-﻿import { Injectable, Logger } from "@nestjs/common";
+import { Injectable, Logger } from "@nestjs/common";
 import { Cron, CronExpression } from "@nestjs/schedule";
 import { PrismaService } from "../../database/prisma.service";
+import { MailService } from "../../mail/mail.service";
 
 @Injectable()
 export class OwnershipSchedulerService {
   private readonly logger = new Logger(OwnershipSchedulerService.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService, private readonly mailService: MailService) {}
 
   @Cron(CronExpression.EVERY_MINUTE)
   async processVoluntaryTransfer(): Promise<void> {
     try {
-      await this.prisma.$transaction(async (tx) => {
+      const notification = await this.prisma.$transaction(async (tx) => {
         const lockedRows = await tx.$queryRaw<Array<{ id: string }>>`
           SELECT "id"
           FROM "PlatformOwnership"
@@ -64,6 +65,11 @@ export class OwnershipSchedulerService {
             actorUserId: true,
             reason: true,
             scheduledAt: true,
+            toOwner: {
+              select: {
+                user: { select: { displayName: true } },
+              },
+            },
           },
         });
 
@@ -88,7 +94,6 @@ export class OwnershipSchedulerService {
           return;
         }
 
-        if (transfer.scheduledAt.getTime() > databaseClock[0].now.getTime()) return;
 
         const target = await tx.platformOwner.findUnique({
           where: { id: transfer.toOwnerId },
@@ -151,7 +156,20 @@ export class OwnershipSchedulerService {
               },
             },
           });
-          return;
+          const owners = await tx.platformOwner.findMany({
+            where: { removedAt: null },
+            select: { user: { select: { email: true, displayName: true } } },
+          });
+          const recipients = owners.flatMap(({ user }) =>
+            user.email?.trim() ? [{ email: user.email, name: user.displayName }] : [],
+          );
+          return {
+            event: "TRANSFER_AUTO_CANCELLED" as const,
+            targetName: transfer.toOwner.user.displayName,
+            scheduledAt: transfer.scheduledAt,
+            reason: "Current primary owner is no longer eligible",
+            recipients,
+          };
         }
 
         if (
@@ -202,8 +220,23 @@ export class OwnershipSchedulerService {
               },
             },
           });
-          return;
+          const owners = await tx.platformOwner.findMany({
+            where: { removedAt: null },
+            select: { user: { select: { email: true, displayName: true } } },
+          });
+          const recipients = owners.flatMap(({ user }) =>
+            user.email?.trim() ? [{ email: user.email, name: user.displayName }] : [],
+          );
+          return {
+            event: "TRANSFER_AUTO_CANCELLED" as const,
+            targetName: transfer.toOwner.user.displayName,
+            scheduledAt: transfer.scheduledAt,
+            reason: cancellationReason,
+            recipients,
+          };
         }
+
+        if (transfer.scheduledAt.getTime() > databaseClock[0].now.getTime()) return null;
 
         const completedAt = databaseClock[0].now;
 
@@ -289,7 +322,31 @@ export class OwnershipSchedulerService {
             },
           },
         });
+
+        const owners = await tx.platformOwner.findMany({
+          where: { removedAt: null },
+          select: { user: { select: { email: true, displayName: true } } },
+        });
+        const recipients = owners.flatMap(({ user }) =>
+          user.email?.trim() ? [{ email: user.email, name: user.displayName }] : [],
+        );
+        return {
+          event: "TRANSFER_COMPLETED" as const,
+          targetName: transfer.toOwner.user.displayName,
+          scheduledAt: transfer.scheduledAt,
+          reason: transfer.reason,
+          recipients,
+        };
       });
+
+      if (notification) {
+        await this.notifyOwnershipMembers(notification.recipients, {
+          event: notification.event,
+          targetName: notification.targetName,
+          scheduledAt: notification.scheduledAt,
+          reason: notification.reason,
+        });
+      }
     } catch (error) {
       this.logger.error(
         "Failed to process scheduled ownership transfer",
@@ -297,9 +354,43 @@ export class OwnershipSchedulerService {
       );
     }
   }
+
+
+
+
+  private async notifyOwnershipMembers(
+    recipients: Array<{ email: string; name: string }>,
+    details: {
+      event: "TRANSFER_COMPLETED" | "TRANSFER_AUTO_CANCELLED";
+      targetName: string;
+      scheduledAt: Date | null;
+      reason?: string;
+    },
+  ): Promise<void> {
+    const uniqueRecipients = Array.from(
+      new Map(
+        recipients
+          .filter((recipient) => recipient.email.trim())
+          .map((recipient) => [recipient.email.toLowerCase(), recipient]),
+      ).values(),
+    );
+
+    const results = await Promise.allSettled(
+      uniqueRecipients.map((recipient) =>
+        this.mailService.sendOwnershipNotification(recipient.email, {
+          ...details,
+          recipientName: recipient.name,
+        }),
+      ),
+    );
+
+    results.forEach((result) => {
+      if (result.status === "rejected") {
+        this.logger.error(
+          "Ownership notification delivery failed",
+          result.reason instanceof Error ? result.reason.stack : String(result.reason),
+        );
+      }
+    });
+  }
 }
-
-
-
-
-

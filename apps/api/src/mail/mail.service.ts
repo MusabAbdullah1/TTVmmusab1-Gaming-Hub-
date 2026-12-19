@@ -150,4 +150,65 @@ ${resetUrl}
     }
   }
 
+
+  async sendOwnershipNotification(
+    email: string,
+    details: {
+      event: "TRANSFER_REQUESTED" | "TRANSFER_CANCELLED" | "TRANSFER_COMPLETED" | "TRANSFER_AUTO_CANCELLED";
+      recipientName: string;
+      targetName: string;
+      scheduledAt: Date | null;
+      reason?: string;
+    },
+  ): Promise<void> {
+    if (!this.resend) {
+      throw new ServiceUnavailableException("Email service is not configured");
+    }
+
+    const from = process.env.MAIL_FROM;
+    if (!from) {
+      throw new ServiceUnavailableException("Email settings are incomplete");
+    }
+
+    const subjects = {
+      TRANSFER_REQUESTED: "Gaming Hub ownership transfer requested",
+      TRANSFER_CANCELLED: "Gaming Hub ownership transfer cancelled",
+      TRANSFER_COMPLETED: "Gaming Hub ownership transfer completed",
+      TRANSFER_AUTO_CANCELLED: "Gaming Hub ownership transfer automatically cancelled",
+    };
+
+    const messages = {
+      TRANSFER_REQUESTED: "A platform ownership transfer has been requested.",
+      TRANSFER_CANCELLED: "A platform ownership transfer was cancelled.",
+      TRANSFER_COMPLETED: "A platform ownership transfer has been completed.",
+      TRANSFER_AUTO_CANCELLED: "A pending platform ownership transfer was automatically cancelled because an eligibility condition was no longer met.",
+    };
+
+    const text = [
+      "Gaming Hub — Ownership Notification",
+      "",
+      `Hello ${details.recipientName},`,
+      "",
+      messages[details.event],
+      `Target owner: ${details.targetName}`,
+      ...(details.scheduledAt ? [`Scheduled transfer time (UTC): ${details.scheduledAt.toISOString()}`] : []),
+      ...(details.reason ? [`Reason: ${details.reason}`] : []),
+      "",
+      "This is an automated platform security notification.",
+    ].join("\n");
+
+    const { error } = await this.resend.emails.send({
+      from,
+      to: email,
+      subject: subjects[details.event],
+      text,
+    });
+
+    if (error) {
+      console.error("Resend ownership notification error:", error);
+      throw new InternalServerErrorException(
+        "Failed to send ownership notification",
+      );
+    }
+  }
 }

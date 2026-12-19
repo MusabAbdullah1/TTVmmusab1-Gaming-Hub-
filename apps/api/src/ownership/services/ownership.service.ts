@@ -2,6 +2,7 @@ import { Injectable, HttpStatus } from "@nestjs/common";
 import { ApiMessageException } from "../../common/i18n/api-message.exception";
 import { PrismaService } from "../../database/prisma.service";
 import { AuthService } from "../../auth/auth.service";
+import { MailService } from "../../mail/mail.service";
 import { AppointOwnerDto } from "../dto/appoint-owner.dto";
 import { RemoveOwnerDto } from "../dto/remove-owner.dto";
 import { OwnerStatusChangeDto } from "../dto/owner-status-change.dto";
@@ -14,6 +15,7 @@ export class OwnershipService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly authService: AuthService,
+    private readonly mailService: MailService,
   ) {}
 
   async verifyPrimaryOwnerPassword(
@@ -620,6 +622,7 @@ export class OwnershipService {
         where: { id: target.id },
         data: {
           status: "SUSPENDED",
+          type: target.type === "BACKUP_OWNER" ? "OWNER" : target.type,
           suspendedAt: now,
         },
         select: {
@@ -647,7 +650,7 @@ export class OwnershipService {
           ownerId: target.id,
           action: "SUSPENDED",
           previousType: target.type,
-          newType: target.type,
+          newType: target.type === "BACKUP_OWNER" ? "OWNER" : target.type,
           reason,
           actorUserId,
         },
@@ -1001,7 +1004,7 @@ export class OwnershipService {
 
     await this.verifyPrimaryOwnerPassword(actorUserId, input.password, "REQUEST_OWNERSHIP_TRANSFER", ipAddress, userAgent);
 
-    return this.prisma.$transaction(async (tx) => {
+    const result = await this.prisma.$transaction(async (tx) => {
       const lockedRows = await tx.$queryRaw<Array<{ id: string }>>`
         SELECT "id"
         FROM "PlatformOwnership"
@@ -1106,8 +1109,34 @@ export class OwnershipService {
         },
       });
 
-      return { ...transfer, target: target.user };
+      const owners = await tx.platformOwner.findMany({
+        where: { removedAt: null },
+        select: {
+          user: { select: { email: true, displayName: true } },
+        },
+      });
+
+      const recipients = owners.flatMap(({ user }) =>
+        user.email?.trim()
+          ? [{ email: user.email, name: user.displayName }]
+          : [],
+      );
+
+      return {
+        response: { ...transfer, target: target.user },
+        recipients,
+        scheduledAt,
+      };
     });
+
+    await this.notifyOwnershipMembers(result.recipients, {
+      event: "TRANSFER_REQUESTED",
+      targetName: result.response.target.displayName,
+      scheduledAt: result.scheduledAt,
+      reason,
+    });
+
+    return result.response;
   }
 
   async cancelOwnershipTransfer(
@@ -1124,7 +1153,7 @@ export class OwnershipService {
 
     await this.verifyPrimaryOwnerPassword(actorUserId, input.password, "CANCEL_OWNERSHIP_TRANSFER", ipAddress, userAgent);
 
-    return this.prisma.$transaction(async (tx) => {
+    const result = await this.prisma.$transaction(async (tx) => {
       const lockedRows = await tx.$queryRaw<Array<{ id: string }>>`
         SELECT "id"
         FROM "PlatformOwnership"
@@ -1172,6 +1201,7 @@ export class OwnershipService {
           fromOwnerId: true,
           toOwnerId: true,
           scheduledAt: true,
+          toOwner: { select: { user: { select: { displayName: true } } } },
         },
       });
 
@@ -1238,11 +1268,67 @@ export class OwnershipService {
         },
       });
 
+      const owners = await tx.platformOwner.findMany({
+        where: { removedAt: null },
+        select: {
+          user: { select: { email: true, displayName: true } },
+        },
+      });
+
+      const recipients = owners.flatMap(({ user }) =>
+        user.email?.trim()
+          ? [{ email: user.email, name: user.displayName }]
+          : [],
+      );
+
       return {
-        id: transfer.id,
-        status: "CANCELLED",
-        cancelledAt,
+        response: {
+          id: transfer.id,
+          status: "CANCELLED",
+          cancelledAt,
+        },
+        recipients,
+        targetName: transfer.toOwner.user.displayName,
+        scheduledAt: transfer.scheduledAt,
       };
     });
+
+    await this.notifyOwnershipMembers(result.recipients, {
+      event: "TRANSFER_CANCELLED",
+      targetName: result.targetName,
+      scheduledAt: result.scheduledAt,
+      reason,
+    });
+
+    return result.response;
   }
+
+  private async notifyOwnershipMembers(
+    recipients: Array<{ email: string; name: string }>,
+    details: {
+      event: "TRANSFER_REQUESTED" | "TRANSFER_CANCELLED" | "TRANSFER_COMPLETED" | "TRANSFER_AUTO_CANCELLED";
+      targetName: string;
+      scheduledAt: Date | null;
+      reason?: string;
+    },
+  ): Promise<void> {
+    const uniqueRecipients = Array.from(
+      new Map(recipients.filter((recipient) => recipient.email.trim()).map((recipient) => [recipient.email.toLowerCase(), recipient])).values(),
+    );
+
+    const results = await Promise.allSettled(
+      uniqueRecipients.map((recipient) =>
+        this.mailService.sendOwnershipNotification(recipient.email, {
+          ...details,
+          recipientName: recipient.name,
+        }),
+      ),
+    );
+
+    results.forEach((result) => {
+      if (result.status === "rejected") {
+        console.error("Ownership notification delivery failed:", result.reason);
+      }
+    });
   }
+}
